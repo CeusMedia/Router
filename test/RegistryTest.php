@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace CeusMedia\RouterTest;
 
 use CeusMedia\Router\Route;
+use PHPUnit\Framework\Constraint\IsType;
+use PHPUnit\Framework\NativeType;
 use PHPUnit\Framework\TestCase;
 use CeusMedia\Router\Registry;
 
@@ -50,7 +52,7 @@ class RegistryTest extends TestCase
 		self::assertEquals( 1, $memory->load( $registry ) );
 
 		$index	= $registry->index();
-		self::assertIsArray( $index );
+		self::assertThat( $index, new IsType( NativeType::Array ) );
 
 		$firstRouteOfRegistry = current( array_values( $index ) );
 		self::assertSame( $routeTest, $firstRouteOfRegistry );

@@ -30,6 +30,7 @@ declare(strict_types=1);
 namespace CeusMedia\Router\Route;
 
 use CeusMedia\Router\Route;
+use InvalidArgumentException;
 
 /**
  *	Factory for route objects.
@@ -54,7 +55,7 @@ class Factory
 	 *	Will apply default method and mode, if set.
 	 *	Given options will override defaults.
 	 *	@param		string		$pattern
-	 *	@param		array		$options
+	 *	@param		array<string,mixed>	$options
 	 *	@return		Route
 	 */
 	public function create( string $pattern, array $options = [] ): Route
@@ -69,26 +70,56 @@ class Factory
 			'priority'		=> NULL,
 		], $options );
 
-		$route	= new Route( $pattern, $options['method'], $options['mode'] );
-		if( '' !== trim( $options['controller'] ?? '' ) )
-			$route->setController( $options['controller'] );
-		if( '' !== trim( $options['action'] ?? '' ) )
-			$route->setAction( $options['action'] );
+		$method	= $options['method'];
+		if( NULL !== $method && !is_string( $method ) )
+			throw new InvalidArgumentException( 'Route method must be a string or null' );
+		$mode	= $options['mode'];
+		if( NULL !== $mode && !is_int( $mode ) )
+			throw new InvalidArgumentException( 'Route mode must be an integer or null' );
+		$route	= new Route( $pattern, $method, $mode );
 
-		if( is_string( $options['roles'] ) )
-			$options['roles']	= preg_split( '/\s*,\s*/', $options['roles'] );
-		$options['roles']	= array_map( 'trim', $options['roles'] ?? '' );
-		$route->setRoles( $options['roles'] );
-		if( is_object( $options['meta'] ) )
-			$options['meta']	= self::objectToArray( $options['meta'] );
-		if( is_array( $options['meta'] ) && [] !== $options['meta'] )
-			$route->setMeta( $options['meta'] );
+		$controller	= $options['controller'];
+		if( NULL !== $controller && !is_string( $controller ) )
+			throw new InvalidArgumentException( 'Route controller must be a string or null' );
+		if( is_string( $controller ) && '' !== trim( $controller ) )
+			$route->setController( $controller );
+		$action	= $options['action'];
+		if( NULL !== $action && !is_string( $action ) )
+			throw new InvalidArgumentException( 'Route action must be a string or null' );
+		if( is_string( $action ) && '' !== trim( $action ) )
+			$route->setAction( $action );
 
-		if( '' !== trim( (string) ( $options['priority'] ?? '' ) ) ){
-			if( !is_int( $options['priority'] ) )
-				$options['priority']	= Route::getPriorityFromKey( $options['priority'] );
-			$route->setPriority( $options['priority'] );
+		$roles	= $options['roles'];
+		if( is_string( $roles ) ){
+			$roles	= preg_split( '/\s*,\s*/', $roles );
+			if( FALSE === $roles )
+				throw new InvalidArgumentException( 'Could not parse route roles' );
 		}
+		if( !is_array( $roles ) )
+			throw new InvalidArgumentException( 'Route roles must be an array or string' );
+		$roles	= array_map( static function( mixed $role ): string {
+			if( !is_string( $role ) )
+				throw new InvalidArgumentException( 'Route role must be a string' );
+			return trim( $role );
+		}, $roles );
+		$route->setRoles( $roles );
+
+		$meta	= $options['meta'];
+		if( is_object( $meta ) || is_array( $meta ) ){
+			$meta	= self::objectToArray( $meta );
+			if( [] !== $meta )
+				$route->setMeta( $meta );
+		}
+		elseif( NULL !== $meta )
+			throw new InvalidArgumentException( 'Route meta must be an object, array or null' );
+
+		$priority	= $options['priority'];
+		if( is_int( $priority ) )
+			$route->setPriority( $priority );
+		elseif( is_string( $priority ) && '' !== trim( $priority ) )
+			$route->setPriority( Route::getPriorityFromKey( $priority ) );
+		elseif( NULL !== $priority && '' !== $priority )
+			throw new InvalidArgumentException( 'Route priority must be an integer, string or null' );
 		return $route;
 	}
 

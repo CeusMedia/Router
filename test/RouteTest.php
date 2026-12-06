@@ -6,6 +6,8 @@ namespace CeusMedia\RouterTest;
 use DomainException;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Constraint\IsType;
+use PHPUnit\Framework\NativeType;
 use CeusMedia\Router\Route;
 use CeusMedia\Router\Route\Factory as RouteFactory;
 use RangeException;
@@ -234,7 +236,7 @@ class RouteTest extends TestCase
 	{
 		$route	= $this->factory->create( 'test' );
 		$result	= $route->setController( 'SomethingElse' );
-		self::assertIsObject( $result );
+		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 
 		$route->setAction( 'TEST2');
@@ -308,7 +310,7 @@ class RouteTest extends TestCase
 	{
 		$route	= $this->factory->create( 'test' );
 		$result	= $route->setController( 'SomethingElse' );
-		self::assertIsObject( $result );
+		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 
 		$route->setController( 'TEST2');
@@ -388,53 +390,53 @@ class RouteTest extends TestCase
 	{
 		$route	= $this->factory->create( 'test' );
 		$result	= $route->setMethod( 'GET' );
-		self::assertIsObject( $result );
+		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 
 		$route->setMethod( 'POST' );
-		self::assertSame( 'POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'POST' ) );
 
 		$route->setMethod( ' POST' );
-		self::assertSame( 'POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'POST' ) );
 
 		$route->setMethod( 'POST ' );
-		self::assertSame( 'POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'POST' ) );
 
 		$route->setMethod( ',POST,' );
-		self::assertSame( 'POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'POST' ) );
 
 		$route->setMethod( 'GET,POST' );
-		self::assertSame( 'GET,POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
 
 		$route->setMethod( ',GET,POST,' );
-		self::assertSame( 'GET,POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
 
 		$route->setMethod( ' GET , POST ' );
-		self::assertSame( 'GET,POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
 
 		$route->setMethod( 'GET|POST' );
-		self::assertSame( 'GET,POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
 
 		$route->setMethod( '|GET|POST|' );
-		self::assertSame( 'GET,POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
 
 		$route->setMethod( ' GET | POST ' );
-		self::assertSame( 'GET,POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
 
 		$route->setMethod( '*' );
-		self::assertSame( '*', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
 
 		$route->setMethod( ',*,' );
-		self::assertSame( '*', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
 
 		$route->setMethod( '|*|' );
-		self::assertSame( '*', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
 
 		$route->setMethod( '*,POST' );
-		self::assertSame( '*', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
 
 		$route->setMethod( ',*|POST|GET,' );
-		self::assertSame( '*', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
 	}
 
 	/**
@@ -454,7 +456,7 @@ class RouteTest extends TestCase
 	{
 		$route	= $this->factory->create( 'test' );
 		$result	= $route->setMode( Route::MODE_UNKNOWN );
-		self::assertIsObject( $result );
+		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 		self::assertSame( Route::MODE_UNKNOWN, $route->getMode() );
 
@@ -485,12 +487,12 @@ class RouteTest extends TestCase
 	{
 		$route	= $this->factory->create( 'test' );
 		$result	= $route->setPattern( '123' );
-		self::assertIsObject( $result );
+		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 		self::assertSame( '123', $route->getPattern() );
 
 		$result	= $route->setPattern( '/path/to/some/action[/:action]' );
-		self::assertIsObject( $result );
+		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 		self::assertSame( '/path/to/some/action[/:action]', $route->getPattern() );
 
@@ -523,7 +525,7 @@ class RouteTest extends TestCase
 	{
 		$route	= $this->factory->create( 'test' );
 		$result	= $route->setRoles( array() );
-		self::assertIsObject( $result );
+		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 		self::assertSame( array(), $route->getRoles() );
 

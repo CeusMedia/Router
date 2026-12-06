@@ -50,12 +50,12 @@ interface SourceInterface
 	 *	@param		string|NULL		$resource
 	 *	@return		SourceInterface
 	 */
-	public static function create( string $resource = NULL ): SourceInterface;
+	public static function create( ?string $resource = NULL ): SourceInterface;
 
 	/**
 	 *	@param		string|NULL		$resource
 	 */
-	public function __construct( string $resource = NULL );
+	public function __construct( ?string $resource = NULL );
 
 	/**
 	 *	@param		int			$key

@@ -67,8 +67,10 @@ class JsonFileTest extends TestCase
 
 			$data	= json_decode( (string) file_get_contents( $tempFile ), TRUE );
 			self::assertIsArray( $data );
-			foreach( $data as $item )
+			foreach( $data as $item ){
+				self::assertIsArray( $item );
 				self::assertArrayNotHasKey( 'mode', $item, 'unknown mode is not written' );
+			}
 
 			$reloaded	= new Registry();
 			self::assertEquals( 3, ( new JsonFileSource( $tempFile ) )->load( $reloaded ) );

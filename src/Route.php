@@ -112,10 +112,10 @@ class Route
 	/** @var	string				$action				Action if controller attached to route */
 	protected string $action		= '';
 
-	/** @var	array				$arguments			Key in cache */
+	/** @var	array<string,string|NULL>	$arguments		Map of route argument values */
 	protected array $arguments		= [];
 
-	/** @var	array				$roles				List of role keys to limit route access to, empty means no limits */
+	/** @var	array<array-key,string>	$roles			List of role keys to limit route access to, empty means no limits */
 	protected array $roles			= [];
 
 	/** @var	array<string,mixed>	$meta				Additional information for consumers, e.g. ['public' => TRUE, 'rateLimit' => 'auth'] */
@@ -179,7 +179,7 @@ class Route
 		throw new RangeException( 'Invalid priority: '.$priority );
 	}
 
-	public function __construct( string $pattern, string $method = NULL, int $mode = NULL )
+	public function __construct( string $pattern, ?string $method = NULL, ?int $mode = NULL )
 	{
 		if( !is_null( $method ) )
 			$this->setMethod( $method );
@@ -193,6 +193,9 @@ class Route
 		return $this->action;
 	}
 
+	/**
+	 *	@return		array<string,string|NULL>
+	 */
 	public function getArguments(): array
 	{
 		return $this->arguments;
@@ -233,6 +236,9 @@ class Route
 		return $this->priority;
 	}
 
+	/**
+	 *	@return		array<array-key,string>
+	 */
 	public function getRoles(): array
 	{
 		return $this->roles;
@@ -292,7 +298,7 @@ class Route
 	/**
 	 *	...
 	 *	@access		public
-	 *	@param		array		$arguments		Map of
+	 *	@param		array<string,string|NULL>	$arguments	Map of route arguments
 	 *	@return		Route
 	 */
 	public function setArguments( array $arguments ): self
@@ -400,7 +406,7 @@ class Route
 	/**
 	 *	...
 	 *	@access		public
-	 *	@param		array		$roles
+	 *	@param		array<array-key,string>	$roles
 	 *	@return		Route
 	 */
 	public function setRoles( array $roles ): self

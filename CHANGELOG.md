@@ -1,5 +1,10 @@
 # Changelog for CeusMedia/Router
 
+## Version 0.7.0
+- Add support for PHP 8.5 and drop support for PHP < 8.5.
+- Update CeusMedia dependencies, PHPUnit and PHPStan.
+- Fix implicitly nullable parameter declarations deprecated in PHP 8.4+.
+
 ## Version 0.6.2
 - Make ext-memcache optional (suggest): only needed for the Memcache route source, which now throws a clear exception if the extension is missing.
 - Add meta information on routes (`meta` in JSON route files, `Route::getMeta()`, `setMeta()`, `hasMeta()`), carried for consumers like a REST server, e.g. `{"public": true, "rateLimit": "auth"}`.

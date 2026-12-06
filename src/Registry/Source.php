@@ -46,7 +46,7 @@ use RuntimeException;
  */
 class Source
 {
-	/** @var	array		$sources		List of ... */
+	/** @var	list<SourceInterface>		$sources		List of ... */
 	protected array $sources		= [];
 
 	/**
@@ -64,19 +64,19 @@ class Source
 	public function load( Registry $registry, bool $strict = TRUE ): int
 	{
 		$nrLoadedSources	= 0;
-		if( count( $this->sources ) === 0 )
+		if( $this->sources === [] )
 			throw new RuntimeException( 'No registry sources set' );
 		for( $i=0; $i<count($this->sources); $i++ ){
 			$result		= 0;
 			$loadSource	= $this->sources[$i];
 			try{
-				if( $loadSource->getOption( SourceInterface::OPTION_AUTOLOAD ) ){
+				if( (bool) $loadSource->getOption( SourceInterface::OPTION_AUTOLOAD ) ){
 					$result 	= $loadSource->load( $registry );
 					if( $result >= 0 ){
 						for( $j=$i-1; $j>=0; $j-- ){
 							$saveSource = $this->sources[$j];
-							if( $saveSource->getOption( SourceInterface::OPTION_AUTOLOAD ) )
-								if( $saveSource->getOption( SourceInterface::OPTION_AUTOSAVE ) )
+							if( (bool) $saveSource->getOption( SourceInterface::OPTION_AUTOLOAD ) )
+								if( (bool) $saveSource->getOption( SourceInterface::OPTION_AUTOSAVE ) )
 									$saveSource->save( $registry );
 						}
 						break;
@@ -103,7 +103,7 @@ class Source
 		$counter = 0;
 		for( $i=0; $i<count($this->sources); $i++ ){
 			$saveSource	= $this->sources[$i];
-			if( $saveSource->getOption( SourceInterface::OPTION_AUTOSAVE ) ){
+			if( (bool) $saveSource->getOption( SourceInterface::OPTION_AUTOSAVE ) ){
 				$saveSource->save( $registry );
 				$counter++;
 			}

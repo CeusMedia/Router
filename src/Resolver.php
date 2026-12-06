@@ -52,7 +52,7 @@ class Resolver
 	 *	@static
 	 *	@access		public
 	 *	@param		Route		$route		Route object
-	 *	@return		array
+	 *	@return		list<PatternPart>
 	 */
 	public static function getRoutePatternParts( Route $route ): array
 	{
@@ -156,9 +156,9 @@ class Resolver
 				continue;
 
 			$arguments	= [];
-			foreach( $partsPattern as $part )
+			foreach( $partsPattern as $nr => $part )
 				if( $part->argument )
-					$arguments[$part->key]	= $part->value;
+					$arguments[$part->key]	= $partsPath[$nr] ?? NULL;
 
 			$resolvedRoute	= clone( $route );														//  avoid changes in original router registry object
 			$resolvedRoute->setArguments( $arguments );												//  augment route by values for arguments in pattern
@@ -177,7 +177,7 @@ class Resolver
 	 *	@access		protected
 	 *	@static
 	 *	@param		Route		$route
-	 *	@return		array<PatternPart>
+	 *	@return		list<PatternPart>
 	 */
 	protected static function getRoutePatternPartsForCli( Route $route ): array
 	{
@@ -202,7 +202,7 @@ class Resolver
 	 *	@access		protected
 	 *	@static
 	 *	@param		Route		$route
-	 *	@return		array<PatternPart>
+	 *	@return		list<PatternPart>
 	 */
 	protected static function getRoutePatternPartsForWeb( Route $route ): array
 	{

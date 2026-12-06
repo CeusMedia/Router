@@ -1,7 +1,8 @@
 {
   "name": "ceus-media/router",
+  "description": "PHP router for HTTP requests.",
   "license": [
-    "GPL-3.0+"
+    "GPL-3.0-or-later"
   ],
   "authors": [
     {
@@ -16,15 +17,16 @@
     "jabber": "cwuerker@ceusmedia.de"
   },
   "require": {
-    "php": "^8.3",
-    "ceus-media/common": "1.1.* | 1.1.x-dev",
-    "ceus-media/cache": "0.7.* | 0.7.x-dev"
+    "php": "^8.5",
+    "ceus-media/common": "1.2.* | 1.2.x-dev",
+    "ceus-media/cache": "0.8.* | 0.8.x-dev"
   },
   "require-dev": {
     "ceus-media/doc-creator": "1.1.* | 1.1.x-dev",
-    "phpunit/phpunit": "10.*",
-    "phpstan/phpstan": "1.*",
-    "phpstan/phpstan-strict-rules": "1.*",
+    "ceus-media/markdown": "0.3.* | 0.3.x-dev",
+    "phpunit/phpunit": "13.*",
+    "phpstan/phpstan": "2.*",
+    "phpstan/phpstan-strict-rules": "2.*",
     "php-parallel-lint/php-parallel-lint": "1.*"
   },
   "suggest": {
@@ -42,34 +44,34 @@
       "@dev:phpstan",
       "@dev:phpunit"
     ],
-    "dev:install-quiet": "composer install --quiet",
-    "dev:update-quiet": "composer update --quiet",
+    "dev:install": "composer install --quiet",
+    "dev:update": "composer update --quiet",
     "dev:phpstan": [
-      "@dev:install-quiet",
+      "@dev:install",
       "XDEBUG_MODE=off vendor/bin/phpstan analyze --configuration=util/phpstan.neon --memory-limit=1G --verbose"
     ],
     "dev:phpstan-clear": [
-      "@dev:install-quiet",
+      "@dev:install",
       "XDEBUG_MODE=off vendor/bin/phpstan clear-result-cache --configuration=util/phpstan.neon --verbose"
     ],
     "dev:phpstan-save": [
-      "@dev:install-quiet",
+      "@dev:install",
       "XDEBUG_MODE=off vendor/bin/phpstan analyse --configuration=util/phpstan.neon --generate-baseline util/phpstan-baseline.neon --verbose"
     ],
     "dev:phpunit": [
-      "@dev:install-quiet",
-      "XDEBUG_MODE=coverage php vendor/bin/phpunit --configuration util/phpunit10.xml --testsuite units"
+      "@dev:install",
+      "XDEBUG_MODE=coverage php vendor/bin/phpunit --configuration util/phpunit13.xml --testsuite units"
     ],
     "dev:rector": [
-      "@dev:install-quiet",
+      "@dev:install",
       "vendor/bin/rector process --config=util/rector.php --dry-run"
     ],
     "dev:rector-fix": [
-      "@dev:install-quiet",
+      "@dev:install",
       "vendor/bin/rector process --config=util/rector.php"
     ],
     "dev:test-syntax": [
-      "@dev:install-quiet",
+      "@dev:install",
       "vendor/bin/parallel-lint . -j 10 --colors --exclude vendor"
     ]
   },

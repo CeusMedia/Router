@@ -59,7 +59,7 @@ abstract class AbstractSource implements SourceInterface
 	 *	@param		array			$options
 	 *	@throws		InvalidArgumentException		if an option key is not of integer
 	 */
-	public function __construct( string $resource = NULL, array $options = [] )
+	public function __construct( ?string $resource = NULL, array $options = [] )
 	{
 		if( strlen( trim( (string) $resource ) ) > 0 )
 			$this->setResource( (string) $resource );
@@ -79,7 +79,7 @@ abstract class AbstractSource implements SourceInterface
 	 *	@throws		RuntimeException				if create is called on abstract class
 	 *	@throws		InvalidArgumentException		if an option key is not of integer
 	 */
-	public static function create( string $resource = NULL, array $options = [] ): SourceInterface
+	public static function create( ?string $resource = NULL, array $options = [] ): SourceInterface
 	{
 		$class	= get_called_class();
 		if( AbstractSource::class === $class )

@@ -35,6 +35,7 @@ use CeusMedia\Router\Registry;
 use CeusMedia\Router\Route;
 use CeusMedia\Router\Route\Factory as RouteFactory;
 use OutOfRangeException;
+use UnexpectedValueException;
 //use RuntimeException;
 
 /**
@@ -62,23 +63,44 @@ class JsonFile extends AbstractSource implements SourceInterface
 		$data		= JsonFileReader::load( $this->resource );
 		$factory	= new RouteFactory();
 		foreach( (array) $data as $item ){
-			if( !isset( $item->pattern ) )
+			if( !is_object( $item ) )
+				throw new UnexpectedValueException( 'Route definition must be an object' );
+			if( !isset( $item->pattern ) || !is_string( $item->pattern ) )
 				throw new OutOfRangeException( 'Route set is missing pattern' );
 			$options	= array(
 				'method'		=> $item->method ?? NULL,
 				'controller'	=> $item->controller ?? NULL,
 				'action'		=> $item->action ?? NULL,
 			);
-			if( isset( $item->mode ) && strlen( trim( $item->mode ) ) > 0 )
-				$options['mode']	= Route::getModeFromKey( $item->mode );
-			if( isset( $item->roles ) && is_array( $item->roles ) )
-				$options['roles']	= array_values( array_filter( array_map( 'strval', $item->roles ), static fn( string $role ): bool => '' !== trim( $role ) ) );
+			if( isset( $item->mode ) ){
+				if( !is_string( $item->mode ) )
+					throw new UnexpectedValueException( 'Route mode must be a string' );
+				if( strlen( trim( $item->mode ) ) > 0 )
+					$options['mode']	= Route::getModeFromKey( $item->mode );
+			}
+			if( isset( $item->roles ) && is_array( $item->roles ) ){
+				$roles	= [];
+				foreach( $item->roles as $role ){
+					if( !is_scalar( $role ) && NULL !== $role )
+						throw new UnexpectedValueException( 'Route roles must be scalar values' );
+					$role	= (string) $role;
+					if( '' !== trim( $role ) )
+						$roles[]	= $role;
+				}
+				$options['roles']	= $roles;
+			}
 			else if( isset( $item->roles ) && is_string( $item->roles ) && strlen( trim( $item->roles ) ) > 0 )
 				$options['roles']	= preg_split( "/, */", trim( $item->roles ) );
+			if( isset( $options['roles'] ) && FALSE === $options['roles'] )
+				$options['roles']	= [];
 			if( isset( $item->meta ) && is_object( $item->meta ) )
 				$options['meta']	= $item->meta;
-			if( isset( $item->priority ) && strlen( trim( $item->priority ) ) > 0 )
-				$options['priority']	= Route::getPriorityFromKey( $item->priority );
+			if( isset( $item->priority ) ){
+				if( !is_string( $item->priority ) )
+					throw new UnexpectedValueException( 'Route priority must be a string' );
+				if( strlen( trim( $item->priority ) ) > 0 )
+					$options['priority']	= Route::getPriorityFromKey( $item->priority );
+			}
 			$registry->add( $factory->create( $item->pattern, $options ) );
 			$counter++;
 		}

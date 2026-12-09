@@ -47,6 +47,10 @@ class JsonFileTest extends TestCase
 		self::assertTrue( $login->getMeta( 'public' ) );
 		self::assertSame( 'auth', $login->getMeta( 'rateLimit' ) );
 		self::assertSame( ['perMinute' => 10], $login->getMeta( 'limits' ), 'nested objects become arrays' );
+		self::assertSame( [
+			'origins' => ['https://app.example.test'],
+			'methods' => ['GET', 'POST'],
+		], $login->getMeta( 'cors' ), 'CORS metadata is loaded without interpretation' );
 		self::assertSame( [], $login->getRoles() );
 
 		self::assertSame( ['setup', 'full'], $routes['/account']->getRoles(), 'roles as list' );

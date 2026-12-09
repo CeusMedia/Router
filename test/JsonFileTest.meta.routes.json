@@ -4,7 +4,12 @@
 		"action": "login",
 		"pattern": "/auth/login",
 		"method": "POST",
-		"meta": {"public": true, "rateLimit": "auth", "limits": {"perMinute": 10}}
+		"meta": {
+			"public": true,
+			"rateLimit": "auth",
+			"limits": {"perMinute": 10},
+			"cors": {"origins": ["https://app.example.test"], "methods": ["GET", "POST"]}
+		}
 	},
 	{
 		"controller": "Controller_Account",

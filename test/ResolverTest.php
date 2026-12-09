@@ -85,6 +85,59 @@ class ResolverTest extends TestCase
 	}
 
 	/**
+	 *	@covers	::resolve
+	 */
+	public function test_resolve_headMethod(): void
+	{
+		$route	= new Route( '/head', 'HEAD' );
+		$this->registry->add( $route );
+
+		$resolvedRoute	= $this->resolver->resolve( '/head', 'HEAD', FALSE );
+		self::assertInstanceOf( Route::class, $resolvedRoute );
+		self::assertSame( $route->getId(), $resolvedRoute->getId() );
+		self::assertSame( 'HEAD', $resolvedRoute->getMethod() );
+		self::assertNull( $this->resolver->resolve( '/head', 'GET', FALSE ) );
+	}
+
+	/**
+	 *	@covers	::resolve
+	 */
+	public function test_resolve_optionsMethod(): void
+	{
+		$route	= new Route( '/options', 'OPTIONS' );
+		$this->registry->add( $route );
+
+		$resolvedRoute	= $this->resolver->resolve( '/options', 'OPTIONS', FALSE );
+		self::assertInstanceOf( Route::class, $resolvedRoute );
+		self::assertSame( $route->getId(), $resolvedRoute->getId() );
+		self::assertSame( 'OPTIONS', $resolvedRoute->getMethod() );
+		self::assertNull( $this->resolver->resolve( '/options', 'GET', FALSE ) );
+	}
+
+	/**
+	 *	@covers	::resolve
+	 */
+	public function test_resolve_preservesRateLimitAndCorsMeta(): void
+	{
+		$meta	= [
+			'rateLimit' => 'auth',
+			'limits' => ['perMinute' => 10],
+			'cors' => [
+				'origins' => ['https://app.example.test'],
+				'methods' => ['GET', 'POST'],
+			],
+		];
+		$route	= new Route( '/api', 'GET' );
+		$route->setMeta( $meta );
+		$this->registry->add( $route );
+
+		$resolvedRoute	= $this->resolver->resolve( '/api', 'GET', FALSE );
+		self::assertInstanceOf( Route::class, $resolvedRoute );
+		self::assertNotSame( $route, $resolvedRoute );
+		self::assertSame( $meta, $resolvedRoute->getMeta() );
+	}
+
+	/**
 	 *	Regression: static parts were used as regular expression, so a dot matched any character.
 	 *	@covers	::resolve
 	 */

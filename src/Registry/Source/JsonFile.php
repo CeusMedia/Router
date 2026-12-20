@@ -71,6 +71,7 @@ class JsonFile extends AbstractSource implements SourceInterface
 				'method'		=> $item->method ?? NULL,
 				'controller'	=> $item->controller ?? NULL,
 				'action'		=> $item->action ?? NULL,
+				'name'			=> $item->name ?? NULL,
 			);
 			if( isset( $item->mode ) ){
 				if( !is_string( $item->mode ) )
@@ -122,6 +123,8 @@ class JsonFile extends AbstractSource implements SourceInterface
 			$item['action']		= $route->getAction();
 			$item['pattern']	= $route->getPattern();
 			$item['method']		= $route->getMethod();
+			if( NULL !== $route->getName() )
+				$item['name']	= $route->getName();
 			if( [] !== $route->getRoles() )
 				$item['roles']	= array_values( $route->getRoles() );
 			if( [] !== $route->getMeta() )

@@ -4,6 +4,7 @@
 - Add support for PHP 8.5 and drop support for PHP < 8.5.
 - Update CeusMedia dependencies, PHPUnit and PHPStan.
 - Fix implicitly nullable parameter declarations deprecated in PHP 8.4+.
+- Add optional named routes and URL path generation.
 
 ## Version 0.6.2
 - Make ext-memcache optional (suggest): only needed for the Memcache route source, which now throws a clear exception if the extension is missing.

@@ -31,6 +31,9 @@ namespace CeusMedia\Router;
 use CeusMedia\Router\Registry\Source\JsonFile as JsonFileSource;
 use CeusMedia\Router\Registry\Source\JsonFolder as JsonFolderSource;
 use CeusMedia\Router\Registry\Source\SourceInterface;
+use DomainException;
+use InvalidArgumentException;
+use OutOfRangeException;
 use RuntimeException;
 
 /**
@@ -88,6 +91,56 @@ class Router
 	{
 		$this->registry->add( $route );
 		return $this;
+	}
+
+	/**
+	 *	Generates an HTTP path from a named route and its parameters.
+	 *	@param  	string						$name			Route name
+	 *	@param		array<string,scalar|NULL>	$parameters		Route parameter values
+	 *	@return		string						Generated path
+	 *	@throws		DomainException				if the named route is a CLI route
+	 *	@throws		InvalidArgumentException	if parameters are missing, unused or invalid
+	 *	@throws		OutOfRangeException			if no route with the given name exists
+	 */
+	public function generate( string $name, array $parameters = [] ): string
+	{
+		$route	= $this->registry->getByName( $name );
+		if( NULL === $route )
+			throw new OutOfRangeException( 'No route found with name: '.$name );
+		if( 'CLI' === $route->getMethod() )
+			throw new DomainException( 'Cannot generate an HTTP path for a CLI route' );
+
+		$parts			= Resolver::getRoutePatternParts( $route );
+		$argumentNames	= [];
+		foreach( $parts as $part )
+			if( $part->argument )
+				$argumentNames[]	= $part->key;
+		$argumentNames	= array_unique( $argumentNames );
+
+		foreach( $parameters as $parameterName => $_ )
+			if( !in_array( $parameterName, $argumentNames, TRUE ) )
+				throw new InvalidArgumentException( 'Unused route parameter: '.$parameterName );
+
+		$pathParts	= [];
+		foreach( $parts as $part ){
+			if( !$part->argument ){
+				$pathParts[]	= $part->key;
+				continue;
+			}
+			if( !array_key_exists( $part->key, $parameters ) || NULL === $parameters[$part->key] ){
+				if( $part->optional )
+					continue;
+				throw new InvalidArgumentException( 'Missing required route parameter: '.$part->key );
+			}
+			$value	= $parameters[$part->key];
+			if( !is_string( $value ) && !is_int( $value ) && !is_float( $value ) )
+				throw new InvalidArgumentException( 'Route parameter must be a string or number: '.$part->key );
+			$value	= (string) $value;
+			if( '' === $value || '.' === $value || '..' === $value )
+				throw new InvalidArgumentException( 'Route parameter must not be empty or a dot segment: '.$part->key );
+			$pathParts[]	= rawurlencode( $value );
+		}
+		return implode( '/', $pathParts );
 	}
 
 	/**

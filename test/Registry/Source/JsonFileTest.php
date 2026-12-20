@@ -54,6 +54,7 @@ class JsonFileTest extends TestCase
 		self::assertSame( [], $login->getRoles() );
 
 		self::assertSame( ['setup', 'full'], $routes['/account']->getRoles(), 'roles as list' );
+		self::assertSame( 'account.show', $routes['/account']->getName() );
 		self::assertSame( [], $routes['/account']->getMeta() );
 		self::assertSame( ['admin', 'full'], $routes['/admin']->getRoles(), 'roles as comma separated string' );
 	}

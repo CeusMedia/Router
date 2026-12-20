@@ -38,6 +38,23 @@ class RegistryTest extends TestCase
 	}
 
 	/**
+	 *	@covers	::add
+	 *	@covers	::getByName
+	 */
+	public function testGetByName(): void
+	{
+		$registry	= new Registry();
+		$route		= ( new Route( '/users/:id', 'GET' ) )->setName( 'user.show' );
+		$registry->add( $route );
+
+		self::assertSame( $route, $registry->getByName( 'user.show' ) );
+		self::assertNull( $registry->getByName( 'missing' ) );
+
+		self::expectException( DomainException::class );
+		$registry->add( ( new Route( '/users/:id', 'POST' ) )->setName( 'user.show' ) );
+	}
+
+	/**
 	 *	@covers	::index
 	 */
 	public function testIndex(): void

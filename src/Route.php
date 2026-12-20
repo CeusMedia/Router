@@ -106,6 +106,9 @@ class Route
 	/** @var	string				$pattern			... */
 	protected string $pattern		= '';
 
+	/** @var	string|NULL			$name				Optional route name for reverse routing */
+	protected ?string $name			= NULL;
+
 	/** @var	string				$controller			Controller class attached to route */
 	protected string $controller	= '';
 
@@ -214,6 +217,11 @@ class Route
 	public function getMethod(): string
 	{
 		return $this->method;
+	}
+
+	public function getName(): ?string
+	{
+		return $this->name;
 	}
 
 	public function getMode(): int
@@ -346,6 +354,19 @@ class Route
 			}
 			$this->method	= join( ',', $validMethods );
 		}
+		return $this;
+	}
+
+	/**
+	 *	@param	string|NULL	$name	Optional route name for reverse routing
+	 *	@return	self
+	 *	@throws	InvalidArgumentException	if name is empty or contains whitespace
+	 */
+	public function setName( ?string $name ): self
+	{
+		if( NULL !== $name && ( '' === trim( $name ) || preg_match( '/\s/', $name ) > 0 ) )
+			throw new InvalidArgumentException( 'Route name must not be empty or contain whitespace' );
+		$this->name	= $name;
 		return $this;
 	}
 

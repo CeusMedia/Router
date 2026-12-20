@@ -58,6 +58,29 @@ $path	= 'test a1 b2';
 $route	= $router->resolve( $path );
 ```
 
+### Named routes and URL generation
+
+Route names are optional and must be unique within a registry. Generate a path by name; required parameters must be supplied and values are URL-encoded:
+```json
+{
+    "name": "user.show",
+    "pattern": "/users/:id",
+    "method": "GET"
+}
+```
+```php
+$path = $router->generate( 'user.show', ['id' => 42] ); // /users/42
+```
+Optional path segments use the existing `(:parameter)` syntax and are omitted when their value is absent:
+```json
+{
+    "name": "user.list",
+    "pattern": "/users/(:page)",
+    "method": "GET"
+}
+```
+`generate()` returns a path, not an absolute URL. Routes without names continue to work as before.
+
 You could execute the resolved route controller action like this:
 ```
 $result	= \CeusMedia\Common\Alg\Obj\MethodFactory::staticCallClassMethod(

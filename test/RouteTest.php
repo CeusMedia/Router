@@ -42,6 +42,22 @@ class RouteTest extends TestCase
 	}
 
 	/**
+	 *	@covers	::getName
+	 *	@covers	::setName
+	 */
+	public function testGetName(): void
+	{
+		$route	= $this->factory->create( 'test' );
+		self::assertNull( $route->getName() );
+
+		$route->setName( 'user.show' );
+		self::assertSame( 'user.show', $route->getName() );
+
+		$route->setName( NULL );
+		self::assertNull( $route->getName() );
+	}
+
+	/**
 	 *	@covers	::getController
 	 */
 	public function testGetController(): void

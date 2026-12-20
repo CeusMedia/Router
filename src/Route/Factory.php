@@ -65,6 +65,7 @@ class Factory
 			'mode'			=> $this->defaultMode,
 			'controller'	=> NULL,
 			'action'		=> NULL,
+			'name'			=> NULL,
 			'roles'			=> [],
 			'meta'			=> [],
 			'priority'		=> NULL,
@@ -88,6 +89,11 @@ class Factory
 			throw new InvalidArgumentException( 'Route action must be a string or null' );
 		if( is_string( $action ) && '' !== trim( $action ) )
 			$route->setAction( $action );
+		$name	= $options['name'];
+		if( NULL !== $name && !is_string( $name ) )
+			throw new InvalidArgumentException( 'Route name must be a string or null' );
+		if( is_string( $name ) )
+			$route->setName( $name );
 
 		$roles	= $options['roles'];
 		if( is_string( $roles ) ){

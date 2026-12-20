@@ -47,6 +47,14 @@ class PatternPart
 
 	public bool $argument	= FALSE;
 
+	public bool $catchAll	= FALSE;
+
+	public ?string $constraint	= NULL;
+
+	public string|int|float|null $default	= NULL;
+
+	public bool $hasDefault	= FALSE;
+
 	public mixed $value		= NULL;
 
 	/**

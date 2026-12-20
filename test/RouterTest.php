@@ -165,6 +165,33 @@ class RouterTest extends TestCase
 	/**
 	 *	@covers	::generate
 	 */
+	public function testGenerateWithDefaultsConstraintsAndCatchAll(): void
+	{
+		$router	= new Router();
+		$router->addRoute( ( new Route( '/articles/:page', 'GET' ) )
+			->setName( 'article.list' )
+			->setDefaults( ['page' => 1] )
+		);
+		$router->addRoute( ( new Route( '/users/:id', 'GET' ) )
+			->setName( 'user.show' )
+			->setConstraints( ['id' => '\\d+'] )
+		);
+		$router->addRoute( ( new Route( '/files/:path*', 'GET' ) )
+			->setName( 'file.show' )
+		);
+
+		self::assertSame( '/articles', $router->generate( 'article.list' ) );
+		self::assertSame( '/articles/2', $router->generate( 'article.list', ['page' => 2] ) );
+		self::assertSame( '/users/42', $router->generate( 'user.show', ['id' => 42] ) );
+		self::assertSame( '/files/2025/06/a%20b.txt', $router->generate( 'file.show', ['path' => '2025/06/a b.txt'] ) );
+
+		$this->expectException( InvalidArgumentException::class );
+		$router->generate( 'user.show', ['id' => 'abc'] );
+	}
+
+	/**
+	 *	@covers	::generate
+	 */
 	public function testGenerateRejectsInvalidParameters(): void
 	{
 		$router	= new Router();

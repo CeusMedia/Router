@@ -118,6 +118,12 @@ class Route
 	/** @var	array<string,string|NULL>	$arguments		Map of route argument values */
 	protected array $arguments		= [];
 
+	/** @var	array<string,string|int|float|NULL>	$defaults	Default values for optional route arguments */
+	protected array $defaults		= [];
+
+	/** @var	array<string,string>		$constraints	Regular expressions for route arguments */
+	protected array $constraints		= [];
+
 	/** @var	array<array-key,string>	$roles			List of role keys to limit route access to, empty means no limits */
 	protected array $roles			= [];
 
@@ -209,6 +215,14 @@ class Route
 		return $this->controller;
 	}
 
+	/**
+	 *	@return	array<string,string>
+	 */
+	public function getConstraints(): array
+	{
+		return $this->constraints;
+	}
+
 	public function getId(): string
 	{
 		return md5( $this->method.'::'.$this->pattern );
@@ -222,6 +236,14 @@ class Route
 	public function getName(): ?string
 	{
 		return $this->name;
+	}
+
+	/**
+	 *	@return	array<string,string|int|float|NULL>
+	 */
+	public function getDefaults(): array
+	{
+		return $this->defaults;
 	}
 
 	public function getMode(): int
@@ -312,6 +334,44 @@ class Route
 	public function setArguments( array $arguments ): self
 	{
 		$this->arguments	= $arguments;
+		return $this;
+	}
+
+	/**
+	 *	Sets regular-expression constraints for named route arguments.
+	 *	@param	array<array-key,mixed>	$constraints
+	 *	@return	self
+	 */
+	public function setConstraints( array $constraints ): self
+	{
+		$validConstraints	= [];
+		foreach( $constraints as $name => $constraint ){
+			if( !is_string( $name ) || 1 !== preg_match( '/^[a-zA-Z_][a-zA-Z0-9_]*$/', $name ) )
+				throw new InvalidArgumentException( 'Route constraint names must be valid parameter names' );
+			if( !is_string( $constraint ) || '' === $constraint || FALSE === @preg_match( '~\\A(?:'.$constraint.')\\z~u', '' ) )
+				throw new InvalidArgumentException( 'Route constraint must be a valid regular expression: '.$name );
+			$validConstraints[$name]	= $constraint;
+		}
+		$this->constraints	= $validConstraints;
+		return $this;
+	}
+
+	/**
+	 *	Sets default values for named route arguments.
+	 *	@param	array<array-key,mixed>	$defaults
+	 *	@return	self
+	 */
+	public function setDefaults( array $defaults ): self
+	{
+		$validDefaults	= [];
+		foreach( $defaults as $name => $default ){
+			if( !is_string( $name ) || 1 !== preg_match( '/^[a-zA-Z_][a-zA-Z0-9_]*$/', $name ) )
+				throw new InvalidArgumentException( 'Route default names must be valid parameter names' );
+			if( !is_string( $default ) && !is_int( $default ) && !is_float( $default ) && NULL !== $default )
+				throw new InvalidArgumentException( 'Route defaults must be strings, numbers or null' );
+			$validDefaults[$name]	= $default;
+		}
+		$this->defaults	= $validDefaults;
 		return $this;
 	}
 
@@ -468,12 +528,15 @@ class Route
 	{
 		return [
 			'id'			=> $this->getId(),
+			'name'			=> $this->name,
 			'mode'			=> $this->mode,
 			'method'		=> $this->method,
 			'pattern'		=> $this->pattern,
 			'controller'	=> $this->controller,
 			'action'		=> $this->action,
 			'arguments'		=> $this->arguments,
+			'defaults'		=> $this->defaults,
+			'constraints'	=> $this->constraints,
 			'roles'			=> $this->roles,
 			'meta'			=> $this->meta,
 			'origin'		=> $this->origin,

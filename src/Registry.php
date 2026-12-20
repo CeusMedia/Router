@@ -94,6 +94,8 @@ class Registry
 		$routeName	= $route->getName();
 		if( NULL !== $routeName && NULL !== $this->getByName( $routeName ) )
 			throw new DomainException( 'A route with this name is already registered: '.$routeName );
+		if( 'CLI' !== $route->getMethod() )
+			Resolver::getRoutePatternParts( $route );
 		$this->routes[$routeId]	= $route;
 		if( self::STATUS_LOADING !== $this->status ){										//  route added by user, not by loading source
 			$this->status	= self::STATUS_CHANGED;

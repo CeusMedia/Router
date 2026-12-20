@@ -66,6 +66,8 @@ class Factory
 			'controller'	=> NULL,
 			'action'		=> NULL,
 			'name'			=> NULL,
+			'defaults'		=> [],
+			'constraints'	=> [],
 			'roles'			=> [],
 			'meta'			=> [],
 			'priority'		=> NULL,
@@ -94,6 +96,18 @@ class Factory
 			throw new InvalidArgumentException( 'Route name must be a string or null' );
 		if( is_string( $name ) )
 			$route->setName( $name );
+		$defaults	= $options['defaults'];
+		if( is_object( $defaults ) )
+			$defaults	= self::objectToArray( $defaults );
+		if( !is_array( $defaults ) )
+			throw new InvalidArgumentException( 'Route defaults must be an object or array' );
+		$route->setDefaults( $defaults );
+		$constraints	= $options['constraints'];
+		if( is_object( $constraints ) )
+			$constraints	= self::objectToArray( $constraints );
+		if( !is_array( $constraints ) )
+			throw new InvalidArgumentException( 'Route constraints must be an object or array' );
+		$route->setConstraints( $constraints );
 
 		$roles	= $options['roles'];
 		if( is_string( $roles ) ){

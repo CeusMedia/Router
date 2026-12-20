@@ -72,6 +72,8 @@ class JsonFile extends AbstractSource implements SourceInterface
 				'controller'	=> $item->controller ?? NULL,
 				'action'		=> $item->action ?? NULL,
 				'name'			=> $item->name ?? NULL,
+				'defaults'		=> $item->defaults ?? [],
+				'constraints'	=> $item->constraints ?? [],
 			);
 			if( isset( $item->mode ) ){
 				if( !is_string( $item->mode ) )
@@ -125,6 +127,10 @@ class JsonFile extends AbstractSource implements SourceInterface
 			$item['method']		= $route->getMethod();
 			if( NULL !== $route->getName() )
 				$item['name']	= $route->getName();
+			if( [] !== $route->getDefaults() )
+				$item['defaults']	= $route->getDefaults();
+			if( [] !== $route->getConstraints() )
+				$item['constraints']	= $route->getConstraints();
 			if( [] !== $route->getRoles() )
 				$item['roles']	= array_values( $route->getRoles() );
 			if( [] !== $route->getMeta() )

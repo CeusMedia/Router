@@ -136,11 +136,24 @@ class Router
 			if( !is_string( $value ) && !is_int( $value ) && !is_float( $value ) )
 				throw new InvalidArgumentException( 'Route parameter must be a string or number: '.$part->key );
 			$value	= (string) $value;
-			if( '' === $value || '.' === $value || '..' === $value )
-				throw new InvalidArgumentException( 'Route parameter must not be empty or a dot segment: '.$part->key );
-			$pathParts[]	= rawurlencode( $value );
+			if( '' === $value || ( NULL !== $part->constraint && 1 !== preg_match( '~\\A(?:'.$part->constraint.')\\z~u', $value ) ) )
+				throw new InvalidArgumentException( 'Route parameter does not satisfy its constraint: '.$part->key );
+			$segments	= $part->catchAll ? explode( '/', $value ) : [$value];
+			foreach( $segments as $segment )
+				if( '' === $segment || '.' === $segment || '..' === $segment )
+					throw new InvalidArgumentException( 'Route parameter must not contain empty or dot path segments: '.$part->key );
+			$pathParts[]	= implode( '/', array_map( 'rawurlencode', $segments ) );
 		}
 		return implode( '/', $pathParts );
+	}
+
+	/**
+	 *	Returns route-pattern conflicts, including fully shadowed routes.
+	 *	@return	list<array{type:string,route:Route,conflictsWith:Route}>
+	 */
+	public function analyzeRoutes(): array
+	{
+		return Resolver::analyzeRoutes( array_values( $this->registry->index() ) );
 	}
 
 	/**

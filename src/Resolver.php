@@ -30,6 +30,7 @@ declare(strict_types=1);
 namespace CeusMedia\Router;
 
 use CeusMedia\Router\Route\PatternPart;
+use CeusMedia\Router\Route\PatternParser;
 use InvalidArgumentException;
 
 /**
@@ -60,7 +61,7 @@ class Resolver
 			$parts	= self::getRoutePatternPartsForCli( $route );
 		}
 		else{
-			$parts	= self::getRoutePatternPartsForWeb( $route );
+			$parts	= PatternParser::parse( $route );
 		}
 		return $parts;
 	}
@@ -121,7 +122,7 @@ class Resolver
 		$partsPath	= explode( $delimiter, $path );													//  split path into parts
 		Log::debug( '> path parts: '.json_encode( $partsPath ) );
 		$method		= strtoupper( $method );
-		foreach( self::orderRoutesByPriority( $this->registry->index() ) as $route ){
+		foreach( self::orderRoutesByPriority( array_values( $this->registry->index() ) ) as $route ){
 			if( !$route->isMethod( $method ) )														//  method is not matching
 				continue;
 
@@ -132,6 +133,15 @@ class Resolver
 
 			$partsPattern	= self::getRoutePatternParts( $route );
 			Log::debug( '> pattern parts: ', $partsPattern );
+			if( 'CLI' !== $method ){
+				$arguments	= self::matchWebRouteParts( $partsPath, $partsPattern );
+				if( NULL === $arguments )
+					continue;
+				$resolvedRoute	= clone( $route );
+				$resolvedRoute->setArguments( $arguments );
+				$resolvedRoute->setMethod( $method );
+				return $resolvedRoute;
+			}
 
 			if( count( $partsPath ) > count( $partsPattern ) )										//  path has more parts than route pattern
 				continue;
@@ -169,6 +179,188 @@ class Resolver
 		if( $strict )
 			throw new ResolverException( 'Route is not resolvable' );
 		return NULL;
+	}
+
+	/**
+	 *	Reports overlapping routes and routes fully shadowed by earlier, higher-priority entries.
+	 *	@param	array<array-key,Route>	$routes
+	 *	@return	list<array{type:string,route:Route,conflictsWith:Route}>
+	 */
+	public static function analyzeRoutes( array $routes ): array
+	{
+		$ordered		= self::orderRoutesByPriority( array_values( $routes ) );
+		$diagnostics	= [];
+		foreach( $ordered as $index => $route ){
+			if( 'CLI' === $route->getMethod() )
+				continue;
+			/** @var list<PatternPart> $routeParts */
+			$routeParts	= PatternParser::parse( $route );
+			/** @var list<list<PatternPart>> $routeVariants */
+			$routeVariants	= self::getRoutePatternVariants( $routeParts );
+			$earlierRoutes	= array_values( array_slice( $ordered, 0, $index ) );
+			foreach( $earlierRoutes as $previous ){
+				if( 'CLI' === $previous->getMethod() || !self::methodsOverlap( $previous, $route ) )
+					continue;
+				/** @var list<PatternPart> $previousParts */
+				$previousParts	= PatternParser::parse( $previous );
+				/** @var list<list<PatternPart>> $previousVariants */
+				$previousVariants	= self::getRoutePatternVariants( $previousParts );
+				$overlap			= FALSE;
+				$isCovered			= TRUE;
+				foreach( $routeVariants as $routeVariant ){
+					/** @var list<PatternPart> $routeVariant */
+					$variantCovered	= FALSE;
+					foreach( $previousVariants as $previousVariant ){
+						/** @var list<PatternPart> $previousVariant */
+						$relation	= self::compareRoutePatternVariants( $previousVariant, $routeVariant );
+						$overlap	= $overlap || 'none' !== $relation;
+						$variantCovered	= $variantCovered || 'covered' === $relation;
+					}
+					$isCovered	= $isCovered && $variantCovered;
+				}
+				if( $overlap )
+					$diagnostics[]	= [
+						'type' => $isCovered ? 'unreachable' : 'ambiguous',
+						'route' => $route,
+						'conflictsWith' => $previous,
+					];
+			}
+		}
+		return $diagnostics;
+	}
+
+	/** @param list<PatternPart> $parts @return list<list<PatternPart>> */
+	protected static function getRoutePatternVariants( array $parts ): array
+	{
+		if( isset( $parts[0] ) && !$parts[0]->argument && '' === $parts[0]->key )
+			array_shift( $parts );
+		if( [] !== $parts && !$parts[array_key_last( $parts )]->argument && '' === $parts[array_key_last( $parts )]->key )
+			array_pop( $parts );
+		$variants	= [$parts];
+		while( [] !== $parts && $parts[array_key_last( $parts )]->optional ){
+			array_pop( $parts );
+			$variants[]	= $parts;
+		}
+		return $variants;
+	}
+
+	/**
+	 *	@param	list<PatternPart>	$first
+	 *	@param	list<PatternPart>	$second
+	 */
+	protected static function compareRoutePatternVariants( array $first, array $second ): string
+	{
+		$firstCount	= count( $first );
+		$secondCount	= count( $second );
+		$limit		= min( $firstCount, $secondCount );
+		$covered	= TRUE;
+		for( $index = 0; $index < $limit; $index++ ){
+			$a	= $first[$index];
+			$b	= $second[$index];
+			if( $a->catchAll ){
+				/** @var list<PatternPart> $remainingParts */
+				$remainingParts	= array_values( array_slice( $second, $index ) );
+				return self::compareCatchAll( $a, $remainingParts );
+			}
+			if( $b->catchAll )
+				return 'overlap';
+			if( !$a->argument && !$b->argument ){
+				if( $a->key !== $b->key )
+					return 'none';
+			}
+			else if( !self::routePartsOverlap( $a, $b ) )
+				return 'none';
+			if( !self::routePartCovers( $a, $b ) )
+				$covered	= FALSE;
+		}
+		if( $firstCount !== $secondCount )
+			return 'none';
+		return $covered ? 'covered' : 'overlap';
+	}
+
+	protected static function routePartsOverlap( PatternPart $first, PatternPart $second ): bool
+	{
+		if( !$first->argument )
+			return NULL === $second->constraint || 1 === preg_match( '~\\A(?:'.$second->constraint.')\\z~u', $first->key );
+		if( !$second->argument )
+			return NULL === $first->constraint || 1 === preg_match( '~\\A(?:'.$first->constraint.')\\z~u', $second->key );
+		return TRUE;
+	}
+
+	protected static function routePartCovers( PatternPart $first, PatternPart $second ): bool
+	{
+		if( !$first->argument )
+			return !$second->argument && $first->key === $second->key;
+		if( NULL === $first->constraint )
+			return TRUE;
+		if( !$second->argument )
+			return 1 === preg_match( '~\\A(?:'.$first->constraint.')\\z~u', $second->key );
+		return $first->constraint === $second->constraint;
+	}
+
+	/** @param list<PatternPart> $parts */
+	protected static function compareCatchAll( PatternPart $catchAll, array $parts ): string
+	{
+		if( NULL === $catchAll->constraint )
+			return 'covered';
+		if( [] === $parts )
+			return 'covered';
+		if( 1 === count( $parts ) && $parts[0]->catchAll && $parts[0]->constraint === $catchAll->constraint )
+			return 'covered';
+		foreach( $parts as $part )
+			if( $part->argument )
+				return 'overlap';
+		$value	= implode( '/', array_map( static fn( PatternPart $part ): string => $part->key, $parts ) );
+		return 1 === preg_match( '~\\A(?:'.$catchAll->constraint.')\\z~u', $value ) ? 'covered' : 'none';
+	}
+
+	protected static function methodsOverlap( Route $first, Route $second ): bool
+	{
+		$firstMethods	= preg_split( '/[|,]/', strtoupper( $first->getMethod() ) );
+		$secondMethods	= preg_split( '/[|,]/', strtoupper( $second->getMethod() ) );
+		if( FALSE === $firstMethods || FALSE === $secondMethods )
+			return FALSE;
+		return in_array( '*', $firstMethods, TRUE ) || in_array( '*', $secondMethods, TRUE ) || [] !== array_intersect( $firstMethods, $secondMethods );
+	}
+
+	/**
+	 *	@param	list<string>			$pathParts
+	 *	@param	list<PatternPart>	$patternParts
+	 *	@return	array<string,string|NULL>|NULL
+	 */
+	protected static function matchWebRouteParts( array $pathParts, array $patternParts ): ?array
+	{
+		$hasCatchAll	= FALSE;
+		foreach( $patternParts as $part )
+			$hasCatchAll	= $hasCatchAll || $part->catchAll;
+		if( !$hasCatchAll && count( $pathParts ) > count( $patternParts ) )
+			return NULL;
+
+		$arguments	= [];
+		foreach( $patternParts as $index => $part ){
+			if( !$part->argument ){
+				if( '' !== trim( $part->key ) && ( $pathParts[$index] ?? NULL ) !== $part->key )
+					return NULL;
+				continue;
+			}
+			if( $part->catchAll ){
+				$values	= array_slice( $pathParts, $index );
+				$value	= [] === $values ? NULL : implode( '/', $values );
+				if( '' === $value )
+					$value	= NULL;
+			}
+			else{
+				$value	= $pathParts[$index] ?? NULL;
+				if( '' === $value )
+					$value	= NULL;
+			}
+			if( NULL === $value && !$part->optional )
+				return NULL;
+			if( NULL !== $value && NULL !== $part->constraint && 1 !== preg_match( '~\\A(?:'.$part->constraint.')\\z~u', $value ) )
+				return NULL;
+			$arguments[$part->key]	= NULL !== $value ? $value : ( $part->hasDefault ? (string) $part->default : NULL );
+		}
+		return $arguments;
 	}
 
 	//  --  PROTECTED  --  //
@@ -243,6 +435,13 @@ class Resolver
 	 */
 	protected static function getRoutePatternRegExp( Route $route ): string
 	{
+		if( 'CLI' !== $route->getMethod() )
+			return self::getRoutePatternRegExpForWeb( $route );
+		return self::getRoutePatternRegExpLegacy( $route );
+	}
+
+	protected static function getRoutePatternRegExpLegacy( Route $route ): string
+	{
 		if( 'CLI' === $route->getMethod() ){
 			$parts	= [];
 			foreach( explode( ' ', $route->getPattern() ) as $part ){
@@ -255,7 +454,6 @@ class Resolver
 			}
 			return implode( '(\s+)?', $parts );
 		}
-
 		$segments	= explode( '/', $route->getPattern() );
 		$regExp		= preg_quote( (string) array_shift( $segments ), '@' );						//  part before first slash, usually empty
 		$lastIndex	= count( $segments ) - 1;
@@ -272,6 +470,29 @@ class Resolver
 		return $regExp;
 	}
 
+	protected static function getRoutePatternRegExpForWeb( Route $route ): string
+	{
+		$parts		= PatternParser::parse( $route );
+		$first		= array_shift( $parts );
+		if( NULL === $first )
+			return '';
+		$regExp		= preg_quote( $first->key, '@' );
+		$lastIndex	= count( $parts ) - 1;
+		foreach( $parts as $index => $part ){
+			if( $part->catchAll )
+				$regExp	.= '(?:/.*)?';
+			else if( $part->argument && $part->optional )
+				$regExp	.= '(?:/[^/]+)?';
+			else if( $part->argument )
+				$regExp	.= '/[^/]+';
+			else if( '' === $part->key && $index === $lastIndex )
+				$regExp	.= '/?';
+			else
+				$regExp	.= '/'.preg_quote( $part->key, '@' );
+		}
+		return $regExp;
+	}
+
 	protected static function regExpReplaceInString( string $regExp, string $replace, string & $string ): void
 	{
 		$result	= preg_replace( $regExp, $replace, $string );
@@ -283,8 +504,8 @@ class Resolver
 	/**
 	 *	@access		protected
 	 *	@static
-	 *	@param		Route[]		$routes		List of registered routes
-	 *	@return		Route[]		List of registered routes, ordered by priority
+	 *	@param		list<Route>	$routes		List of registered routes
+	 *	@return		list<Route>	List of registered routes, ordered by priority
 	 */
 	protected static function orderRoutesByPriority( array $routes ): array
 	{

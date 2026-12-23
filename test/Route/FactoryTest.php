@@ -39,6 +39,7 @@ class FactoryTest extends TestCase
 		$options	= [
 			'controller'	=> $controller,
 			'action'		=> $action,
+			'name'			=> 'user.show',
 			'roles'			=> $roles,
 		];
 		$route	= $this->factory->create( '/', $options );
@@ -48,6 +49,7 @@ class FactoryTest extends TestCase
 		self::assertSame( Route::MODE_CONTROLLER, $route->getMode() );
 		self::assertSame( $controller, $route->getController() );
 		self::assertSame( $action, $route->getAction() );
+		self::assertSame( 'user.show', $route->getName() );
 		self::assertSame( $roles, $route->getRoles() );
 		self::assertSame( Route::PRIORITY_NORMAL, $route->getPriority() );
 
@@ -66,5 +68,14 @@ class FactoryTest extends TestCase
 		self::assertSame( $action, $route->getAction() );
 		self::assertSame( $roles, $route->getRoles() );
 		self::assertSame( Route::PRIORITY_LATER, $route->getPriority() );
+	}
+
+	public function testCreateWithMeta(): void
+	{
+		$route	= $this->factory->create( '/auth/login', ['method' => 'POST', 'meta' => (object) ['public' => TRUE, 'limits' => (object) ['perMinute' => 10]]] );
+		self::assertSame( ['public' => TRUE, 'limits' => ['perMinute' => 10]], $route->getMeta() );
+
+		$route	= $this->factory->create( '/', ['meta' => ['rateLimit' => 'api']] );
+		self::assertSame( 'api', $route->getMeta( 'rateLimit' ) );
 	}
 }

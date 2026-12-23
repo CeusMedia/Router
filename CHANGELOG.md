@@ -1,5 +1,13 @@
 # Changelog for CeusMedia/Router
 
+## Unreleased
+- Add support for the `PATCH` HTTP method.
+- Add optional named routes and URL path generation.
+- Add parameter constraints, default values, catch-all paths and route conflict diagnostics.
+- Add route metadata and an in-memory registry source; make the Memcache extension optional.
+- Improve JSON route loading/saving, role handling, and literal matching of static path segments.
+
+
 ## Version 0.5
 - PHP 8.1 support and migration.
 - Migrate to support CeusMedia/Common 1.0.x.

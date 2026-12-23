@@ -1,5 +1,10 @@
 <?php
-(@include '../../vendor/autoload.php') or die('Please use composer to install required packages.' . PHP_EOL);
+declare(strict_types=1);
+
+$autoloadFile = dirname( __DIR__, 2 ).'/vendor/autoload.php';
+if( !is_file( $autoloadFile ) )
+	die( 'Please use composer to install required packages.'.PHP_EOL );
+require_once $autoloadFile;
 
 /*  --  IMPORT  ------------------------------------------------------------  */
 use CeusMedia\Common\Alg\Obj\MethodFactory as ObjectMethodFactory;
@@ -59,7 +64,8 @@ foreach( $paths as $path ){
 		/** @var \CeusMedia\Router\Route $result */
 		$result	= $router->resolve( $path );
 		remark( ' - Status: found' );
-		remark( ' - Call: '.$result->getController().'::'.$result->getAction().'('.join( ', ', $result->getArguments() ).')' );
+		$arguments	= array_map( static fn( ?string $argument ): string => $argument ?? '', $result->getArguments() );
+		remark( ' - Call: '.$result->getController().'::'.$result->getAction().'('.join( ', ', $arguments ).')' );
 
 		$controller	= ObjectMethodFactory::staticCallClassMethod(
 			$result->getController(),

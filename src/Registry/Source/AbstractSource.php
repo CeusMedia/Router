@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  *	Base for route registry adapters.
  *
- *	Copyright (c) 2016-2025 Christian Würker (ceusmedia.de)
+ *	Copyright (c) 2016-2026 Christian Würker (ceusmedia.de)
  *
  *	This program is free software: you can redistribute it and/or modify
  *	it under the terms of the GNU General Public License as published by
@@ -22,7 +22,7 @@ declare(strict_types=1);
  *	@category		Library
  *	@author			Christian Würker <christian.wuerker@ceusmedia.de>
  *	@package		CeusMedia_Router_Registry_Source
- *	@copyright		2016-2025 Christian Würker
+ *	@copyright		2016-2026 Christian Würker
  *	@license		https://www.gnu.org/licenses/gpl-3.0.txt GPL 3
  *	@link			https://github.com/CeusMedia/Router
  */
@@ -39,7 +39,7 @@ use RuntimeException;
  *	@category		Library
  *	@package		CeusMedia_Router_Registry_Source
  *	@author			Christian Würker <christian.wuerker@ceusmedia.de>
- *	@copyright		2016-2025 Christian Würker
+ *	@copyright		2016-2026 Christian Würker
  *	@license		https://www.gnu.org/licenses/gpl-3.0.txt GPL 3
  *	@link			https://github.com/CeusMedia/Router
  */
@@ -59,7 +59,7 @@ abstract class AbstractSource implements SourceInterface
 	 *	@param		array			$options
 	 *	@throws		InvalidArgumentException		if an option key is not of integer
 	 */
-	public function __construct( string $resource = NULL, array $options = [] )
+	public function __construct( ?string $resource = NULL, array $options = [] )
 	{
 		if( strlen( trim( (string) $resource ) ) > 0 )
 			$this->setResource( (string) $resource );
@@ -79,7 +79,7 @@ abstract class AbstractSource implements SourceInterface
 	 *	@throws		RuntimeException				if create is called on abstract class
 	 *	@throws		InvalidArgumentException		if an option key is not of integer
 	 */
-	public static function create( string $resource = NULL, array $options = [] ): SourceInterface
+	public static function create( ?string $resource = NULL, array $options = [] ): SourceInterface
 	{
 		$class	= get_called_class();
 		if( AbstractSource::class === $class )

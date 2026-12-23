@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  *	...
  *
- *	Copyright (c) 2016-2025 Christian Würker (ceusmedia.de)
+ *	Copyright (c) 2016-2026 Christian Würker (ceusmedia.de)
  *
  *	This program is free software: you can redistribute it and/or modify
  *	it under the terms of the GNU General Public License as published by
@@ -22,7 +22,7 @@ declare(strict_types=1);
  *	@category		Library
  *	@package		CeusMedia_Router
  *	@author			Christian Würker <christian.wuerker@ceusmedia.de>
- *	@copyright		2016-2025 Christian Würker
+ *	@copyright		2016-2026 Christian Würker
  *	@license		https://www.gnu.org/licenses/gpl-3.0.txt GPL 3
  *	@link			https://github.com/CeusMedia/Router
  */
@@ -106,17 +106,29 @@ class Route
 	/** @var	string				$pattern			... */
 	protected string $pattern		= '';
 
+	/** @var	string|NULL			$name				Optional route name for reverse routing */
+	protected ?string $name			= NULL;
+
 	/** @var	string				$controller			Controller class attached to route */
 	protected string $controller	= '';
 
 	/** @var	string				$action				Action if controller attached to route */
 	protected string $action		= '';
 
-	/** @var	array				$arguments			Key in cache */
+	/** @var	array<string,string|NULL>	$arguments		Map of route argument values */
 	protected array $arguments		= [];
 
-	/** @var	array				$roles				List of role keys to limit route access to, empty means no limits */
+	/** @var	array<string,string|int|float|NULL>	$defaults	Default values for optional route arguments */
+	protected array $defaults		= [];
+
+	/** @var	array<string,string>		$constraints	Regular expressions for route arguments */
+	protected array $constraints		= [];
+
+	/** @var	array<array-key,string>	$roles			List of role keys to limit route access to, empty means no limits */
 	protected array $roles			= [];
+
+	/** @var	array<string,mixed>	$meta				Additional information for consumers, e.g. ['public' => TRUE, 'rateLimit' => 'auth'] */
+	protected array $meta			= [];
 
 	/** @var	?Route				$origin				... */
 	protected ?Route $origin		= NULL;
@@ -134,6 +146,7 @@ class Route
 		'HEAD',
 		'POST',
 		'PUT',
+		'PATCH',
 		'DELETE',
 		'OPTIONS',
 	];
@@ -176,7 +189,7 @@ class Route
 		throw new RangeException( 'Invalid priority: '.$priority );
 	}
 
-	public function __construct( string $pattern, string $method = NULL, int $mode = NULL )
+	public function __construct( string $pattern, ?string $method = NULL, ?int $mode = NULL )
 	{
 		if( !is_null( $method ) )
 			$this->setMethod( $method );
@@ -190,6 +203,9 @@ class Route
 		return $this->action;
 	}
 
+	/**
+	 *	@return		array<string,string|NULL>
+	 */
 	public function getArguments(): array
 	{
 		return $this->arguments;
@@ -200,6 +216,14 @@ class Route
 		return $this->controller;
 	}
 
+	/**
+	 *	@return	array<string,string>
+	 */
+	public function getConstraints(): array
+	{
+		return $this->constraints;
+	}
+
 	public function getId(): string
 	{
 		return md5( $this->method.'::'.$this->pattern );
@@ -208,6 +232,19 @@ class Route
 	public function getMethod(): string
 	{
 		return $this->method;
+	}
+
+	public function getName(): ?string
+	{
+		return $this->name;
+	}
+
+	/**
+	 *	@return	array<string,string|int|float|NULL>
+	 */
+	public function getDefaults(): array
+	{
+		return $this->defaults;
 	}
 
 	public function getMode(): int
@@ -230,9 +267,31 @@ class Route
 		return $this->priority;
 	}
 
+	/**
+	 *	@return		array<array-key,string>
+	 */
 	public function getRoles(): array
 	{
 		return $this->roles;
+	}
+
+	/**
+	 *	Returns all meta information or the value of one key.
+	 *	The router only carries meta information, consumers (e.g. a REST server) interpret it.
+	 *	@param		string|NULL		$key		Key of meta information, NULL for all
+	 *	@param		mixed			$default	Value if key is not set
+	 *	@return		mixed
+	 */
+	public function getMeta( ?string $key = NULL, mixed $default = NULL ): mixed
+	{
+		if( NULL === $key )
+			return $this->meta;
+		return array_key_exists( $key, $this->meta ) ? $this->meta[$key] : $default;
+	}
+
+	public function hasMeta( string $key ): bool
+	{
+		return array_key_exists( $key, $this->meta );
 	}
 
 	/**
@@ -270,12 +329,50 @@ class Route
 	/**
 	 *	...
 	 *	@access		public
-	 *	@param		array		$arguments		Map of
+	 *	@param		array<string,string|NULL>	$arguments	Map of route arguments
 	 *	@return		Route
 	 */
 	public function setArguments( array $arguments ): self
 	{
 		$this->arguments	= $arguments;
+		return $this;
+	}
+
+	/**
+	 *	Sets regular-expression constraints for named route arguments.
+	 *	@param	array<array-key,mixed>	$constraints
+	 *	@return	self
+	 */
+	public function setConstraints( array $constraints ): self
+	{
+		$validConstraints	= [];
+		foreach( $constraints as $name => $constraint ){
+			if( !is_string( $name ) || 1 !== preg_match( '/^[a-zA-Z_][a-zA-Z0-9_]*$/', $name ) )
+				throw new InvalidArgumentException( 'Route constraint names must be valid parameter names' );
+			if( !is_string( $constraint ) || '' === $constraint || FALSE === @preg_match( '~\\A(?:'.$constraint.')\\z~u', '' ) )
+				throw new InvalidArgumentException( 'Route constraint must be a valid regular expression: '.$name );
+			$validConstraints[$name]	= $constraint;
+		}
+		$this->constraints	= $validConstraints;
+		return $this;
+	}
+
+	/**
+	 *	Sets default values for named route arguments.
+	 *	@param	array<array-key,mixed>	$defaults
+	 *	@return	self
+	 */
+	public function setDefaults( array $defaults ): self
+	{
+		$validDefaults	= [];
+		foreach( $defaults as $name => $default ){
+			if( !is_string( $name ) || 1 !== preg_match( '/^[a-zA-Z_][a-zA-Z0-9_]*$/', $name ) )
+				throw new InvalidArgumentException( 'Route default names must be valid parameter names' );
+			if( !is_string( $default ) && !is_int( $default ) && !is_float( $default ) && NULL !== $default )
+				throw new InvalidArgumentException( 'Route defaults must be strings, numbers or null' );
+			$validDefaults[$name]	= $default;
+		}
+		$this->defaults	= $validDefaults;
 		return $this;
 	}
 
@@ -318,6 +415,19 @@ class Route
 			}
 			$this->method	= join( ',', $validMethods );
 		}
+		return $this;
+	}
+
+	/**
+	 *	@param	string|NULL	$name	Optional route name for reverse routing
+	 *	@return	self
+	 *	@throws	InvalidArgumentException	if name is empty or contains whitespace
+	 */
+	public function setName( ?string $name ): self
+	{
+		if( NULL !== $name && ( '' === trim( $name ) || preg_match( '/\s/', $name ) > 0 ) )
+			throw new InvalidArgumentException( 'Route name must not be empty or contain whitespace' );
+		$this->name	= $name;
 		return $this;
 	}
 
@@ -378,12 +488,23 @@ class Route
 	/**
 	 *	...
 	 *	@access		public
-	 *	@param		array		$roles
+	 *	@param		array<array-key,string>	$roles
 	 *	@return		Route
 	 */
 	public function setRoles( array $roles ): self
 	{
 		$this->roles		= $roles;
+		return $this;
+	}
+
+	/**
+	 *	Sets meta information, replacing existing.
+	 *	@param		array<string,mixed>		$meta
+	 *	@return		self
+	 */
+	public function setMeta( array $meta ): self
+	{
+		$this->meta		= $meta;
 		return $this;
 	}
 
@@ -408,13 +529,17 @@ class Route
 	{
 		return [
 			'id'			=> $this->getId(),
+			'name'			=> $this->name,
 			'mode'			=> $this->mode,
 			'method'		=> $this->method,
 			'pattern'		=> $this->pattern,
 			'controller'	=> $this->controller,
 			'action'		=> $this->action,
 			'arguments'		=> $this->arguments,
+			'defaults'		=> $this->defaults,
+			'constraints'	=> $this->constraints,
 			'roles'			=> $this->roles,
+			'meta'			=> $this->meta,
 			'origin'		=> $this->origin,
 			'target'		=> $this->target,
 			'priority'		=> $this->priority,

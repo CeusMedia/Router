@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  *	...
  *
- *	Copyright (c) 2016-2025 Christian Würker (ceusmedia.de)
+ *	Copyright (c) 2016-2026 Christian Würker (ceusmedia.de)
  *
  *	This program is free software: you can redistribute it and/or modify
  *	it under the terms of the GNU General Public License as published by
@@ -22,7 +22,7 @@ declare(strict_types=1);
  *	@category		Library
  *	@author			Christian Würker <christian.wuerker@ceusmedia.de>
  *	@package		CeusMedia_Router_Registry
- *	@copyright		2016-2025 Christian Würker
+ *	@copyright		2016-2026 Christian Würker
  *	@license		https://www.gnu.org/licenses/gpl-3.0.txt GPL 3
  *	@link			https://github.com/CeusMedia/Router
  */
@@ -40,13 +40,13 @@ use RuntimeException;
  *	@category		Library
  *	@package		CeusMedia_Router_Registry
  *	@author			Christian Würker <christian.wuerker@ceusmedia.de>
- *	@copyright		2016-2025 Christian Würker
+ *	@copyright		2016-2026 Christian Würker
  *	@license		https://www.gnu.org/licenses/gpl-3.0.txt GPL 3
  *	@link			https://github.com/CeusMedia/Router
  */
 class Source
 {
-	/** @var	array		$sources		List of ... */
+	/** @var	list<SourceInterface>		$sources		List of ... */
 	protected array $sources		= [];
 
 	/**
@@ -64,19 +64,19 @@ class Source
 	public function load( Registry $registry, bool $strict = TRUE ): int
 	{
 		$nrLoadedSources	= 0;
-		if( count( $this->sources ) === 0 )
+		if( $this->sources === [] )
 			throw new RuntimeException( 'No registry sources set' );
 		for( $i=0; $i<count($this->sources); $i++ ){
 			$result		= 0;
 			$loadSource	= $this->sources[$i];
 			try{
-				if( $loadSource->getOption( SourceInterface::OPTION_AUTOLOAD ) ){
+				if( (bool) $loadSource->getOption( SourceInterface::OPTION_AUTOLOAD ) ){
 					$result 	= $loadSource->load( $registry );
 					if( $result >= 0 ){
 						for( $j=$i-1; $j>=0; $j-- ){
 							$saveSource = $this->sources[$j];
-							if( $saveSource->getOption( SourceInterface::OPTION_AUTOLOAD ) )
-								if( $saveSource->getOption( SourceInterface::OPTION_AUTOSAVE ) )
+							if( (bool) $saveSource->getOption( SourceInterface::OPTION_AUTOLOAD ) )
+								if( (bool) $saveSource->getOption( SourceInterface::OPTION_AUTOSAVE ) )
 									$saveSource->save( $registry );
 						}
 						break;
@@ -103,7 +103,7 @@ class Source
 		$counter = 0;
 		for( $i=0; $i<count($this->sources); $i++ ){
 			$saveSource	= $this->sources[$i];
-			if( $saveSource->getOption( SourceInterface::OPTION_AUTOSAVE ) ){
+			if( (bool) $saveSource->getOption( SourceInterface::OPTION_AUTOSAVE ) ){
 				$saveSource->save( $registry );
 				$counter++;
 			}

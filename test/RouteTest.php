@@ -40,6 +40,22 @@ class RouteTest extends TestCase
 	}
 
 	/**
+	 *	@covers	::getName
+	 *	@covers	::setName
+	 */
+	public function testGetName(): void
+	{
+		$route	= $this->factory->create( 'test' );
+		self::assertNull( $route->getName() );
+
+		$route->setName( 'user.show' );
+		self::assertSame( 'user.show', $route->getName() );
+
+		$route->setName( NULL );
+		self::assertNull( $route->getName() );
+	}
+
+	/**
 	 *	@covers	::getController
 	 */
 	public function testGetController(): void
@@ -188,6 +204,22 @@ class RouteTest extends TestCase
 	/**
 	 *	@covers	::isMethod
 	 */
+	public function testMeta(): void
+	{
+		$route	= new Route( '/test', 'GET' );
+		self::assertSame( [], $route->getMeta() );
+		self::assertNull( $route->getMeta( 'public' ) );
+		self::assertSame( 'none', $route->getMeta( 'rateLimit', 'none' ) );
+		self::assertFalse( $route->hasMeta( 'public' ) );
+
+		self::assertSame( $route, $route->setMeta( ['public' => TRUE, 'rateLimit' => NULL] ) );
+		self::assertTrue( $route->getMeta( 'public' ) );
+		self::assertTrue( $route->hasMeta( 'rateLimit' ), 'key with NULL value exists' );
+		self::assertNull( $route->getMeta( 'rateLimit', 'default' ), 'NULL value is returned, not the default' );
+		self::assertSame( ['public' => TRUE, 'rateLimit' => NULL], $route->toArray()['meta'] );
+		self::assertSame( ['public' => TRUE, 'rateLimit' => NULL], ( clone $route )->getMeta(), 'kept by resolver clones' );
+	}
+
 	public function testIsMethod(): void
 	{
 		$route	= $this->factory->create( 'test' );
@@ -206,6 +238,7 @@ class RouteTest extends TestCase
 		self::assertTrue( $route->isMethod( 'POST' ) );
 		self::assertTrue( $route->isMethod( 'post' ) );
 		self::assertTrue( $route->isMethod( 'PUT' ) );
+		self::assertTrue( $route->isMethod( 'PATCH' ) );
 		self::assertTrue( $route->isMethod( 'DELETE' ) );
 		self::assertTrue( $route->isMethod( 'HEAD' ) );
 		self::assertTrue( $route->isMethod( 'OPTIONS' ) );
@@ -376,49 +409,49 @@ class RouteTest extends TestCase
 		self::assertSame( Route::class, get_class( $result ) );
 
 		$route->setMethod( 'POST' );
-		self::assertSame( 'POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'POST' ) );
 
 		$route->setMethod( ' POST' );
-		self::assertSame( 'POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'POST' ) );
 
 		$route->setMethod( 'POST ' );
-		self::assertSame( 'POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'POST' ) );
 
 		$route->setMethod( ',POST,' );
-		self::assertSame( 'POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'POST' ) );
 
 		$route->setMethod( 'GET,POST' );
-		self::assertSame( 'GET,POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
 
 		$route->setMethod( ',GET,POST,' );
-		self::assertSame( 'GET,POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
 
 		$route->setMethod( ' GET , POST ' );
-		self::assertSame( 'GET,POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
 
 		$route->setMethod( 'GET|POST' );
-		self::assertSame( 'GET,POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
 
 		$route->setMethod( '|GET|POST|' );
-		self::assertSame( 'GET,POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
 
 		$route->setMethod( ' GET | POST ' );
-		self::assertSame( 'GET,POST', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
 
 		$route->setMethod( '*' );
-		self::assertSame( '*', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
 
 		$route->setMethod( ',*,' );
-		self::assertSame( '*', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
 
 		$route->setMethod( '|*|' );
-		self::assertSame( '*', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
 
 		$route->setMethod( '*,POST' );
-		self::assertSame( '*', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
 
 		$route->setMethod( ',*|POST|GET,' );
-		self::assertSame( '*', $route->getMethod() );
+		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
 	}
 
 	/**

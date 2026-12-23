@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  *	...
  *
- *	Copyright (c) 2016-2025 Christian Würker (ceusmedia.de)
+ *	Copyright (c) 2016-2026 Christian Würker (ceusmedia.de)
  *
  *	This program is free software: you can redistribute it and/or modify
  *	it under the terms of the GNU General Public License as published by
@@ -22,7 +22,7 @@ declare(strict_types=1);
  *	@category		Library
  *	@package		CeusMedia_Router
  *	@author			Christian Würker <christian.wuerker@ceusmedia.de>
- *	@copyright		2016-2025 Christian Würker
+ *	@copyright		2016-2026 Christian Würker
  *	@license		https://www.gnu.org/licenses/gpl-3.0.txt GPL 3
  *	@link			https://github.com/CeusMedia/Router
  */
@@ -39,7 +39,7 @@ use DomainException;
  *	@category		Library
  *	@package		CeusMedia_Router
  *	@author			Christian Würker <christian.wuerker@ceusmedia.de>
- *	@copyright		2016-2025 Christian Würker
+ *	@copyright		2016-2026 Christian Würker
  *	@license		https://www.gnu.org/licenses/gpl-3.0.txt GPL 3
  *	@link			https://github.com/CeusMedia/Router
  */
@@ -91,22 +91,56 @@ class Registry
 				$route->getPattern()
 			) );
 		}
+		$routeName	= $route->getName();
+		if( NULL !== $routeName && NULL !== $this->getByName( $routeName ) )
+			throw new DomainException( 'A route with this name is already registered: '.$routeName );
+		if( 'CLI' !== $route->getMethod() )
+			Resolver::getRoutePatternParts( $route );
 		$this->routes[$routeId]	= $route;
-		$this->status	= self::STATUS_CHANGED;
-		$this->saveToSources();
+		if( self::STATUS_LOADING !== $this->status ){										//  route added by user, not by loading source
+			$this->status	= self::STATUS_CHANGED;
+			$this->saveToSources();
+		}
 		return $routeId;
 	}
 
 	/**
 	 *	Add source to registry and load it.
+	 *	Loading does not trigger saving to sources with autosave option,
+	 *	so a source is not rewritten while being read.
 	 *	@param		RegistrySourceInterface		$source
 	 *	@return		self
 	 */
 	public function addSource( RegistrySourceInterface $source ): self
 	{
 		$this->source->addSource( $source );
-		$source->load( $this );
+		$this->status	= self::STATUS_LOADING;
+		try{
+			$source->load( $this );
+		}
+		finally{
+			$this->status	= self::STATUS_CLEAN;
+		}
 		return $this;
+	}
+
+	/**
+	 *	Returns a route by its optional name.
+	 *	@param	string	$name
+	 *	@return	Route|NULL
+	 *	@throws	DomainException	if multiple registered routes have the same name
+	 */
+	public function getByName( string $name ): ?Route
+	{
+		$match	= NULL;
+		foreach( $this->routes as $route ){
+			if( $route->getName() !== $name )
+				continue;
+			if( NULL !== $match )
+				throw new DomainException( 'Multiple routes have the same name: '.$name );
+			$match	= $route;
+		}
+		return $match;
 	}
 
 	/**

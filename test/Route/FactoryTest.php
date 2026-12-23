@@ -39,6 +39,7 @@ class FactoryTest extends TestCase
 		$options	= [
 			'controller'	=> $controller,
 			'action'		=> $action,
+			'name'			=> 'user.show',
 			'roles'			=> $roles,
 		];
 		$route	= $this->factory->create( '/', $options );
@@ -48,6 +49,7 @@ class FactoryTest extends TestCase
 		self::assertSame( Route::MODE_CONTROLLER, $route->getMode() );
 		self::assertSame( $controller, $route->getController() );
 		self::assertSame( $action, $route->getAction() );
+		self::assertSame( 'user.show', $route->getName() );
 		self::assertSame( $roles, $route->getRoles() );
 		self::assertSame( Route::PRIORITY_NORMAL, $route->getPriority() );
 

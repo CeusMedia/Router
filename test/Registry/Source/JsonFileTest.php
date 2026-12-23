@@ -6,6 +6,7 @@ namespace CeusMedia\RouterTest\Registry\Source;
 use PHPUnit\Framework\TestCase;
 use CeusMedia\Router\Registry;
 use CeusMedia\Router\Registry\Source\JsonFile as JsonFileSource;
+use CeusMedia\Router\Route;
 
 /**
  *	@coversDefaultClass	\CeusMedia\Router\Registry\Source\JsonFile
@@ -50,6 +51,7 @@ class JsonFileTest extends TestCase
 		self::assertSame( [], $login->getRoles() );
 
 		self::assertSame( ['setup', 'full'], $routes['/account']->getRoles(), 'roles as list' );
+		self::assertSame( 'account.show', $routes['/account']->getName() );
 		self::assertSame( [], $routes['/account']->getMeta() );
 		self::assertSame( ['admin', 'full'], $routes['/admin']->getRoles(), 'roles as comma separated string' );
 	}
@@ -63,6 +65,10 @@ class JsonFileTest extends TestCase
 		try{
 			$registry	= new Registry();
 			( new JsonFileSource( __DIR__.'/../../JsonFileTest.meta.routes.json' ) )->load( $registry );
+			$route	= ( new Route( '/users/:id', 'GET' ) )
+				->setDefaults( ['id' => 42] )
+				->setConstraints( ['id' => '\\d+'] );
+			$registry->add( $route );
 			self::assertGreaterThan( 0, ( new JsonFileSource( $tempFile ) )->save( $registry ) );
 
 			$data	= json_decode( (string) file_get_contents( $tempFile ), TRUE );
@@ -71,8 +77,15 @@ class JsonFileTest extends TestCase
 				self::assertArrayNotHasKey( 'mode', $item, 'unknown mode is not written' );
 
 			$reloaded	= new Registry();
-			self::assertEquals( 3, ( new JsonFileSource( $tempFile ) )->load( $reloaded ) );
+			self::assertEquals( 4, ( new JsonFileSource( $tempFile ) )->load( $reloaded ) );
 			self::assertEquals( $registry->index(), $reloaded->index() );
+			$reloadedRoute	= array_values( array_filter(
+				$reloaded->index(),
+				static fn( Route $route ): bool => '/users/:id' === $route->getPattern()
+			) )[0] ?? NULL;
+			self::assertInstanceOf( Route::class, $reloadedRoute );
+			self::assertSame( ['id' => 42], $reloadedRoute->getDefaults() );
+			self::assertSame( ['id' => '\\d+'], $reloadedRoute->getConstraints() );
 		}
 		finally{
 			@unlink( $tempFile );

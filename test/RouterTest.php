@@ -10,6 +10,8 @@ use CeusMedia\Router\Registry;
 use CeusMedia\Router\Router;
 use CeusMedia\Router\ResolverException;
 use CeusMedia\Router\Registry\Source\JsonFile as JsonFileRegistry;
+use InvalidArgumentException;
+use OutOfRangeException;
 
 /**
  *	@coversDefaultClass	\CeusMedia\Router\Router
@@ -141,5 +143,75 @@ class RouterTest extends TestCase
 		$instance	= Router::create();
 		$instance->addRoute( $route );
 		self::assertEquals( [$route], array_values( $instance->getRoutes() ) );
+	}
+
+	/**
+	 *	@covers	::generate
+	 */
+	public function testGenerate(): void
+	{
+		$router	= new Router();
+		$router->addRoute( ( new Route( '/users/:id', 'GET' ) )->setName( 'user.show' ) );
+		$router->addRoute( ( new Route( '/users/(:id)', 'GET' ) )->setName( 'user.optional' ) );
+		$router->addRoute( ( new Route( '/about', 'GET' ) )->setName( 'about' ) );
+
+		self::assertSame( '/users/42', $router->generate( 'user.show', ['id' => 42] ) );
+		self::assertSame( '/users/a%20b%2Fc', $router->generate( 'user.show', ['id' => 'a b/c'] ) );
+		self::assertSame( '/users', $router->generate( 'user.optional' ) );
+		self::assertSame( '/users/42', $router->generate( 'user.optional', ['id' => 42] ) );
+		self::assertSame( '/about', $router->generate( 'about' ) );
+	}
+
+	/**
+	 *	@covers	::generate
+	 */
+	public function testGenerateWithDefaultsConstraintsAndCatchAll(): void
+	{
+		$router	= new Router();
+		$router->addRoute( ( new Route( '/articles/:page', 'GET' ) )
+			->setName( 'article.list' )
+			->setDefaults( ['page' => 1] )
+		);
+		$router->addRoute( ( new Route( '/users/:id', 'GET' ) )
+			->setName( 'user.show' )
+			->setConstraints( ['id' => '\\d+'] )
+		);
+		$router->addRoute( ( new Route( '/files/:path*', 'GET' ) )
+			->setName( 'file.show' )
+		);
+
+		self::assertSame( '/articles', $router->generate( 'article.list' ) );
+		self::assertSame( '/articles/2', $router->generate( 'article.list', ['page' => 2] ) );
+		self::assertSame( '/users/42', $router->generate( 'user.show', ['id' => 42] ) );
+		self::assertSame( '/files/2025/06/a%20b.txt', $router->generate( 'file.show', ['path' => '2025/06/a b.txt'] ) );
+
+		$this->expectException( InvalidArgumentException::class );
+		$router->generate( 'user.show', ['id' => 'abc'] );
+	}
+
+	/**
+	 *	@covers	::generate
+	 */
+	public function testGenerateRejectsInvalidParameters(): void
+	{
+		$router	= new Router();
+		$router->addRoute( ( new Route( '/users/:id', 'GET' ) )->setName( 'user.show' ) );
+
+		try{
+			$router->generate( 'missing' );
+			self::fail( 'Unknown route names must be rejected' );
+		}
+		catch( OutOfRangeException ){
+		}
+
+		try{
+			$router->generate( 'user.show' );
+			self::fail( 'Missing required parameters must be rejected' );
+		}
+		catch( InvalidArgumentException ){
+		}
+
+		$this->expectException( InvalidArgumentException::class );
+		$router->generate( 'user.show', ['id' => 42, 'extra' => 'value'] );
 	}
 }

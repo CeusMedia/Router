@@ -58,6 +58,54 @@ $path	= 'test a1 b2';
 $route	= $router->resolve( $path );
 ```
 
+### Named routes and URL generation
+
+Route names are optional and must be unique within a registry. Generate a path by name; required parameters must be supplied and values are URL-encoded:
+```json
+{
+    "name": "user.show",
+    "pattern": "/users/:id",
+    "method": "GET"
+}
+```
+```php
+$path = $router->generate( 'user.show', ['id' => 42] ); // /users/42
+```
+Optional path segments use the existing `(:parameter)` syntax and are omitted when their value is absent:
+```json
+{
+    "name": "user.list",
+    "pattern": "/users/(:page)",
+    "method": "GET"
+}
+```
+`generate()` returns a path, not an absolute URL. Routes without names continue to work as before.
+
+### Constraints, defaults, catch-all paths and conflicts
+
+Named parameters can be constrained by regular expressions. A default makes that path segment optional during matching and generation:
+```json
+{
+    "pattern": "/users/:id",
+    "method": "GET",
+    "constraints": {"id": "\\d+"},
+    "defaults": {"id": 1}
+}
+```
+The equivalent PHP API is `Route::setConstraints(['id' => '\\d+'])` and `Route::setDefaults(['id' => 1])`. Constraints are regular-expression fragments without delimiters, and must match the complete parameter value.
+
+A final `*` marks a catch-all parameter and captures zero or more remaining path segments:
+```json
+{
+    "name": "file.show",
+    "pattern": "/files/:path*",
+    "method": "GET"
+}
+```
+For example, `/files/2025/reports/a%20b.pdf` resolves with `path` equal to `2025/reports/a%20b.pdf`; URL generation preserves `/` between segments and encodes each segment.
+
+Call `$router->analyzeRoutes()` to inspect potential `ambiguous` overlaps and `unreachable` routes shadowed by earlier, higher-priority patterns. The structural analysis is conservative for different regular-expression constraints, so treat its results as review hints rather than a proof of regex-language equivalence.
+
 You could execute the resolved route controller action like this:
 ```
 $result	= \CeusMedia\Common\Alg\Obj\MethodFactory::staticCallClassMethod(

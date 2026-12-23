@@ -1,5 +1,9 @@
 # Changelog for CeusMedia/Router
 
+## Unreleased
+- Add optional named routes and URL path generation.
+- Add parameter constraints, default values, catch-all paths and route conflict diagnostics.
+
 ## Version 0.6.2
 - Make ext-memcache optional (suggest): only needed for the Memcache route source, which now throws a clear exception if the extension is missing.
 - Add meta information on routes (`meta` in JSON route files, `Route::getMeta()`, `setMeta()`, `hasMeta()`), carried for consumers like a REST server, e.g. `{"public": true, "rateLimit": "auth"}`.

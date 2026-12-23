@@ -30,6 +30,7 @@ declare(strict_types=1);
 namespace CeusMedia\Router\Route;
 
 use CeusMedia\Router\Route;
+use InvalidArgumentException;
 
 /**
  *	Factory for route objects.
@@ -64,16 +65,42 @@ class Factory
 			'mode'			=> $this->defaultMode,
 			'controller'	=> NULL,
 			'action'		=> NULL,
+			'name'			=> NULL,
+			'defaults'		=> [],
+			'constraints'	=> [],
 			'roles'			=> [],
 			'meta'			=> [],
 			'priority'		=> NULL,
 		], $options );
 
 		$route	= new Route( $pattern, $options['method'], $options['mode'] );
-		if( '' !== trim( $options['controller'] ?? '' ) )
-			$route->setController( $options['controller'] );
-		if( '' !== trim( $options['action'] ?? '' ) )
-			$route->setAction( $options['action'] );
+		$controller	= $options['controller'];
+		if( NULL !== $controller && !is_string( $controller ) )
+			throw new InvalidArgumentException( 'Route controller must be a string or null' );
+		if( is_string( $controller ) && '' !== trim( $controller ) )
+			$route->setController( $controller );
+		$action	= $options['action'];
+		if( NULL !== $action && !is_string( $action ) )
+			throw new InvalidArgumentException( 'Route action must be a string or null' );
+		if( is_string( $action ) && '' !== trim( $action ) )
+			$route->setAction( $action );
+		$name	= $options['name'];
+		if( NULL !== $name && !is_string( $name ) )
+			throw new InvalidArgumentException( 'Route name must be a string or null' );
+		if( is_string( $name ) )
+			$route->setName( $name );
+		$defaults	= $options['defaults'];
+		if( is_object( $defaults ) )
+			$defaults	= self::objectToArray( $defaults );
+		if( !is_array( $defaults ) )
+			throw new InvalidArgumentException( 'Route defaults must be an object or array' );
+		$route->setDefaults( $defaults );
+		$constraints	= $options['constraints'];
+		if( is_object( $constraints ) )
+			$constraints	= self::objectToArray( $constraints );
+		if( !is_array( $constraints ) )
+			throw new InvalidArgumentException( 'Route constraints must be an object or array' );
+		$route->setConstraints( $constraints );
 
 		if( is_string( $options['roles'] ) )
 			$options['roles']	= preg_split( '/\s*,\s*/', $options['roles'] );

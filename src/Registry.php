@@ -91,6 +91,11 @@ class Registry
 				$route->getPattern()
 			) );
 		}
+		$routeName	= $route->getName();
+		if( NULL !== $routeName && NULL !== $this->getByName( $routeName ) )
+			throw new DomainException( 'A route with this name is already registered: '.$routeName );
+		if( 'CLI' !== $route->getMethod() )
+			Resolver::getRoutePatternParts( $route );
 		$this->routes[$routeId]	= $route;
 		if( self::STATUS_LOADING !== $this->status ){										//  route added by user, not by loading source
 			$this->status	= self::STATUS_CHANGED;
@@ -117,6 +122,25 @@ class Registry
 			$this->status	= self::STATUS_CLEAN;
 		}
 		return $this;
+	}
+
+	/**
+	 *	Returns a route by its optional name.
+	 *	@param	string	$name
+	 *	@return	Route|NULL
+	 *	@throws	DomainException	if multiple registered routes have the same name
+	 */
+	public function getByName( string $name ): ?Route
+	{
+		$match	= NULL;
+		foreach( $this->routes as $route ){
+			if( $route->getName() !== $name )
+				continue;
+			if( NULL !== $match )
+				throw new DomainException( 'Multiple routes have the same name: '.$name );
+			$match	= $route;
+		}
+		return $match;
 	}
 
 	/**

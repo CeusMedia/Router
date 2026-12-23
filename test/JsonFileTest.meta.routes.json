@@ -9,6 +9,7 @@
 	{
 		"controller": "Controller_Account",
 		"action": "index",
+		"name": "account.show",
 		"pattern": "/account",
 		"method": "GET",
 		"roles": ["setup", "full"]

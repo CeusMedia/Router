@@ -42,41 +42,45 @@
       "@dev:phpstan",
       "@dev:phpunit"
     ],
-    "dev:install-quiet": "composer install --quiet",
-    "dev:update-quiet": "composer update --quiet",
+    "dev:install-quiet": "@php \"$(command -v composer)\" install --quiet",
+    "dev:update-quiet": "@php \"$(command -v composer)\" update --quiet",
     "dev:phpstan": [
       "@dev:install-quiet",
-      "XDEBUG_MODE=off vendor/bin/phpstan analyze --configuration=util/phpstan.neon --memory-limit=1G --verbose"
+      "@putenv XDEBUG_MODE=off",
+      "@php vendor/bin/phpstan analyze --configuration=util/phpstan.neon --memory-limit=1G --verbose"
     ],
     "dev:phpstan-clear": [
       "@dev:install-quiet",
-      "XDEBUG_MODE=off vendor/bin/phpstan clear-result-cache --configuration=util/phpstan.neon --verbose"
+      "@putenv XDEBUG_MODE=off",
+      "@php vendor/bin/phpstan clear-result-cache --configuration=util/phpstan.neon --verbose"
     ],
     "dev:phpstan-save": [
       "@dev:install-quiet",
-      "XDEBUG_MODE=off vendor/bin/phpstan analyse --configuration=util/phpstan.neon --generate-baseline util/phpstan-baseline.neon --verbose"
+      "@putenv XDEBUG_MODE=off",
+      "@php vendor/bin/phpstan analyse --configuration=util/phpstan.neon --generate-baseline util/phpstan-baseline.neon --verbose"
     ],
     "dev:phpunit": [
       "@dev:install-quiet",
-      "XDEBUG_MODE=coverage php vendor/bin/phpunit --configuration util/phpunit10.xml --testsuite units"
+      "@putenv XDEBUG_MODE=coverage",
+      "@php vendor/bin/phpunit --configuration util/phpunit10.xml --testsuite units"
     ],
     "dev:rector": [
       "@dev:install-quiet",
-      "vendor/bin/rector process --config=util/rector.php --dry-run"
+      "@php vendor/bin/rector process --config=util/rector.php --dry-run"
     ],
     "dev:rector-fix": [
       "@dev:install-quiet",
-      "vendor/bin/rector process --config=util/rector.php"
+      "@php vendor/bin/rector process --config=util/rector.php"
     ],
     "dev:test-syntax": [
       "@dev:install-quiet",
-      "vendor/bin/parallel-lint . -j 10 --colors --exclude vendor"
+      "@php vendor/bin/parallel-lint . -j 10 --colors --exclude vendor"
     ]
   },
   "scripts-descriptions": {
     "dev:all": "Install, test syntax, run PHPStan and PHPUnit",
-    "dev:install": "Installs project dependencies for Development stage",
-    "dev:update": "Updates project dependencies for Development stage",
+    "dev:install-quiet": "Installs project dependencies for Development stage",
+    "dev:update-quiet": "Updates project dependencies for Development stage",
     "dev:phpstan": "Validate codebase with PHPStan",
     "dev:phpstan-clear": "Clear PHPStan cache",
     "dev:phpstan-save": "Store current results in ignore list",

@@ -6,6 +6,7 @@ namespace CeusMedia\RouterTest;
 use CeusMedia\Router\ResolverException;
 use CeusMedia\Router\Route;
 use CeusMedia\Router\Route\PatternPart;
+use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use CeusMedia\Router\Registry;
 use CeusMedia\Router\Route\Factory as RouteFactory;
@@ -85,6 +86,74 @@ class ResolverTest extends TestCase
 	}
 
 	/**
+	 *	@covers	::resolve
+	 */
+	public function test_resolve_headMethod(): void
+	{
+		$route	= new Route( '/head', 'HEAD' );
+		$this->registry->add( $route );
+
+		$resolvedRoute	= $this->resolver->resolve( '/head', 'HEAD', FALSE );
+		self::assertInstanceOf( Route::class, $resolvedRoute );
+		self::assertSame( $route->getId(), $resolvedRoute->getId() );
+		self::assertSame( 'HEAD', $resolvedRoute->getMethod() );
+		self::assertNull( $this->resolver->resolve( '/head', 'GET', FALSE ) );
+	}
+
+	/**
+	 *	@covers	::resolve
+	 */
+	public function test_resolve_optionsMethod(): void
+	{
+		$route	= new Route( '/options', 'OPTIONS' );
+		$this->registry->add( $route );
+
+		$resolvedRoute	= $this->resolver->resolve( '/options', 'OPTIONS', FALSE );
+		self::assertInstanceOf( Route::class, $resolvedRoute );
+		self::assertSame( $route->getId(), $resolvedRoute->getId() );
+		self::assertSame( 'OPTIONS', $resolvedRoute->getMethod() );
+		self::assertNull( $this->resolver->resolve( '/options', 'GET', FALSE ) );
+	}
+
+	/**
+	 *	@covers	::resolve
+	 */
+	public function test_resolve_patchMethod(): void
+	{
+		$route	= new Route( '/patch', 'PATCH' );
+		$this->registry->add( $route );
+
+		$resolvedRoute	= $this->resolver->resolve( '/patch', 'PATCH', FALSE );
+		self::assertInstanceOf( Route::class, $resolvedRoute );
+		self::assertSame( $route->getId(), $resolvedRoute->getId() );
+		self::assertSame( 'PATCH', $resolvedRoute->getMethod() );
+		self::assertNull( $this->resolver->resolve( '/patch', 'GET', FALSE ) );
+	}
+
+	/**
+	 *	@covers	::resolve
+	 */
+	public function test_resolve_preservesRateLimitAndCorsMeta(): void
+	{
+		$meta	= [
+			'rateLimit' => 'auth',
+			'limits' => ['perMinute' => 10],
+			'cors' => [
+				'origins' => ['https://app.example.test'],
+				'methods' => ['GET', 'POST'],
+			],
+		];
+		$route	= new Route( '/api', 'GET' );
+		$route->setMeta( $meta );
+		$this->registry->add( $route );
+
+		$resolvedRoute	= $this->resolver->resolve( '/api', 'GET', FALSE );
+		self::assertInstanceOf( Route::class, $resolvedRoute );
+		self::assertNotSame( $route, $resolvedRoute );
+		self::assertSame( $meta, $resolvedRoute->getMeta() );
+	}
+
+	/**
 	 *	Regression: static parts were used as regular expression, so a dot matched any character.
 	 *	@covers	::resolve
 	 */
@@ -143,6 +212,84 @@ class ResolverTest extends TestCase
 		self::assertTrue( $this->resolver->hasRouteForPath( '/list/', 'GET' ) );
 		self::assertTrue( $this->resolver->hasRouteForPath( '/list', 'GET' ) );
 		self::assertFalse( $this->resolver->hasRouteForPath( '/lists', 'GET' ) );
+	}
+
+	/**
+	 *	@covers	::resolve
+	 */
+	public function test_resolveConstraintsDefaultsAndCatchAll(): void
+	{
+		$userRoute	= ( new Route( '/users/:id', 'GET' ) )->setConstraints( ['id' => '\\d+'] );
+		$pageRoute	= ( new Route( '/articles/:page', 'GET' ) )->setDefaults( ['page' => 1] );
+		$fileRoute	= new Route( '/files/:path*', 'GET' );
+		$this->registry->add( $userRoute );
+		$this->registry->add( $pageRoute );
+		$this->registry->add( $fileRoute );
+
+		self::assertSame( ['id' => '42'], $this->resolver->resolve( '/users/42', 'GET', FALSE )?->getArguments() );
+		self::assertNull( $this->resolver->resolve( '/users/abc', 'GET', FALSE ) );
+		self::assertSame( ['page' => '1'], $this->resolver->resolve( '/articles', 'GET', FALSE )?->getArguments() );
+		self::assertSame( ['page' => '7'], $this->resolver->resolve( '/articles/7', 'GET', FALSE )?->getArguments() );
+		self::assertSame( ['path' => '2025/06/report.pdf'], $this->resolver->resolve( '/files/2025/06/report.pdf', 'GET', FALSE )?->getArguments() );
+		self::assertSame( ['path' => NULL], $this->resolver->resolve( '/files', 'GET', FALSE )?->getArguments() );
+	}
+
+	/**
+	 *	@covers	::resolve
+	 */
+	public function test_resolveRejectsInvalidPatternDefinitions(): void
+	{
+		$this->expectException( InvalidArgumentException::class );
+		$this->registry->add( new Route( '/files/:path*/download', 'GET' ) );
+	}
+
+	/**
+	 *	@covers	::resolve
+	 */
+	public function test_resolveParenthesesInStaticPart(): void
+	{
+		$this->registry->add( new Route( '/files/(draft)', 'GET' ) );
+		self::assertNotNull( $this->resolver->resolve( '/files/(draft)', 'GET', FALSE ) );
+	}
+
+	/**
+	 *	@covers	::analyzeRoutes
+	 */
+	public function test_analyzeRoutesDetectsUnreachableRoute(): void
+	{
+		$dynamicRoute	= new Route( '/items/:id', 'GET' );
+		$staticRoute	= new Route( '/items/new', 'GET' );
+		$this->registry->add( $dynamicRoute );
+		$this->registry->add( $staticRoute );
+
+		$diagnostics	= Resolver::analyzeRoutes( array_values( $this->registry->index() ) );
+		self::assertSame( 'unreachable', $diagnostics[0]['type'] );
+		self::assertSame( $staticRoute, $diagnostics[0]['route'] );
+		self::assertSame( $dynamicRoute, $diagnostics[0]['conflictsWith'] );
+	}
+
+	/**
+	 *	@covers	::analyzeRoutes
+	 */
+	public function test_analyzeRoutesIgnoresDifferentPathLengths(): void
+	{
+		$this->registry->add( new Route( '/items', 'GET' ) );
+		$this->registry->add( new Route( '/items/:id', 'GET' ) );
+
+		self::assertSame( [], Resolver::analyzeRoutes( array_values( $this->registry->index() ) ) );
+	}
+
+	/**
+	 *	@covers	::analyzeRoutes
+	 */
+	public function test_analyzeRoutesDetectsAmbiguousRoutes(): void
+	{
+		$this->registry->add( ( new Route( '/users/:id', 'GET' ) )->setConstraints( ['id' => '\\d+'] ) );
+		$this->registry->add( new Route( '/users/:slug', 'GET' ) );
+
+		$diagnostics	= Resolver::analyzeRoutes( array_values( $this->registry->index() ) );
+		self::assertCount( 1, $diagnostics );
+		self::assertSame( 'ambiguous', $diagnostics[0]['type'] );
 	}
 
 	/**

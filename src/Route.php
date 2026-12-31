@@ -189,7 +189,7 @@ class Route
 		throw new RangeException( 'Invalid priority: '.$priority );
 	}
 
-	public function __construct( string $pattern, string $method = NULL, int $mode = NULL )
+	public function __construct( string $pattern, ?string $method = NULL, ?int $mode = NULL )
 	{
 		if( !is_null( $method ) )
 			$this->setMethod( $method );

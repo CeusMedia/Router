@@ -1,9 +1,12 @@
 # Changelog for CeusMedia/Router
 
-## Unreleased
-- Add optional named routes and URL path generation.
-- Add parameter constraints, default values, catch-all paths and route conflict diagnostics.
+## Version 0.6.3
+- Support request method PATCH.
+- Add optional named routes and URL path generation (`Route::setName()`, `Registry::getByName()`, `Router::generate()`).
+- Add parameter constraints, default values, catch-all paths and route conflict diagnostics (`Route::setConstraints()`, `Route::setDefaults()`, `/files/:path*`, `Router::analyzeRoutes()`).
 - Default values are allowed for arguments at the end of a pattern only, so `/a/:b/c` with a default for `b` is rejected with an InvalidArgumentException on adding the route to a registry.
+- Fix implicitly nullable parameter declarations deprecated in PHP 8.4+.
+
 
 ## Version 0.6.2
 - Make ext-memcache optional (suggest): only needed for the Memcache route source, which now throws a clear exception if the extension is missing.

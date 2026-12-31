@@ -1,12 +1,14 @@
 # Changelog for CeusMedia/Router
 
-## Unreleased
-- Add support for the `PATCH` HTTP method.
-- Add optional named routes and URL path generation.
-- Add parameter constraints, default values, catch-all paths and route conflict diagnostics.
+## Version 0.5.4
+- Support request method PATCH.
+- Add optional named routes and URL path generation (`Route::setName()`, `Registry::getByName()`, `Router::generate()`).
+- Add parameter constraints, default values, catch-all paths and route conflict diagnostics (`Route::setConstraints()`, `Route::setDefaults()`, `/files/:path*`, `Router::analyzeRoutes()`).
 - Default values are allowed for arguments at the end of a pattern only, so `/a/:b/c` with a default for `b` is rejected with an InvalidArgumentException on adding the route to a registry.
 - Add route metadata and an in-memory registry source; make the Memcache extension optional.
-- Improve JSON route loading/saving, role handling, and literal matching of static path segments.
+- Improve JSON route loading/saving; JSON route files accept roles as list, besides comma separated string.
+- Fix: Resolver matches static pattern parts literally (no regex interpretation of `.`, `+`, …) and detects a mismatch on the last pattern part. Patterns relying on regular expressions in static parts no longer match.
+- Route factory validates types of route options (InvalidArgumentException). Roles given as integer are no longer converted to string silently.
 
 
 ## Version 0.5

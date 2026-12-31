@@ -1,6 +1,6 @@
 # Changelog for CeusMedia/Router
 
-## Unreleased
+## Version 0.7.1
 - Add optional named routes and URL path generation (`Route::setName()`, `Registry::getByName()`, `Router::generate()`).
 - Add parameter constraints, default values, catch-all paths and route conflict diagnostics (`Route::setConstraints()`, `Route::setDefaults()`, `/files/:path*`, `Router::analyzeRoutes()`).
 - Use features of PHP 8.3 to 8.5: typed class constants, `#[\Override]`, `#[\NoDiscard]` on route factory and key converters of `Route`, pipe operator, `array_all()`, `array_first()`, `new` without parentheses.

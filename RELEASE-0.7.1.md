@@ -1,4 +1,4 @@
-Next release of the branch for PHP 8.5, changes since 0.7.0.
+Release 0.7.1 of the branch for PHP 8.5, changes since 0.7.0.
 
 ## Features
 

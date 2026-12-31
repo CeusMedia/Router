@@ -237,6 +237,30 @@ class ResolverTest extends TestCase
 	/**
 	 *	@covers	::resolve
 	 */
+	public function test_defaultsAreAllowedAtEndOfPatternOnly(): void
+	{
+		$this->registry->add( ( new Route( '/a/:b/:c/', 'GET' ) )->setDefaults( ['b' => 1, 'c' => 2] ) );
+		self::assertSame( ['b' => '1', 'c' => '2'], $this->resolver->resolve( '/a', 'GET', FALSE )?->getArguments() );
+
+		$this->registry->add( ( new Route( '/files/:type/:path*', 'GET' ) )->setDefaults( ['type' => 'all'] ) );
+		self::assertSame( ['type' => 'all', 'path' => NULL], $this->resolver->resolve( '/files', 'GET', FALSE )?->getArguments() );
+
+		foreach( ['/x/:b/c', '/x/:b/:c', '/x/:b/c/', '/x/:b/(:c)/d'] as $pattern ){
+			$count	= count( $this->registry->index() );
+			try{
+				$this->registry->add( ( new Route( $pattern, 'GET' ) )->setDefaults( ['b' => 1] ) );
+				self::fail( 'Default within pattern must be rejected: '.$pattern );
+			}
+			catch( InvalidArgumentException $e ){
+				self::assertStringContainsString( 'only allowed at the end', $e->getMessage() );
+			}
+			self::assertCount( $count, $this->registry->index() );
+		}
+	}
+
+	/**
+	 *	@covers	::resolve
+	 */
 	public function test_resolveRejectsInvalidPatternDefinitions(): void
 	{
 		$this->expectException( InvalidArgumentException::class );

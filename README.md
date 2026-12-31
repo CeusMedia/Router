@@ -91,7 +91,7 @@ Route metadata is preserved for the application or HTTP layer to interpret; the 
 
 ### Constraints, defaults, catch-all paths and conflicts
 
-Named parameters can be constrained by regular expressions. A default makes that path segment optional during matching and generation:
+Named parameters can be constrained by regular expressions. A default makes that path segment optional during matching and generation, so defaults are only allowed at the end of a pattern (`/a/:b/c` with a default for `b` is rejected):
 ```json
 {
     "pattern": "/users/:id",

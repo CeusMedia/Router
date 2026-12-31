@@ -4,6 +4,7 @@
 - Add support for the `PATCH` HTTP method.
 - Add optional named routes and URL path generation.
 - Add parameter constraints, default values, catch-all paths and route conflict diagnostics.
+- Default values are allowed for arguments at the end of a pattern only, so `/a/:b/c` with a default for `b` is rejected with an InvalidArgumentException on adding the route to a registry.
 - Add route metadata and an in-memory registry source; make the Memcache extension optional.
 - Improve JSON route loading/saving, role handling, and literal matching of static path segments.
 

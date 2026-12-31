@@ -11,6 +11,7 @@ class PatternParser
 	/**
 	 *	@param	Route	$route
 	 *	@return	list<PatternPart>
+	 *	@throws	InvalidArgumentException	if pattern, defaults or constraints are invalid
 	 */
 	public static function parse( Route $route ): array
 	{
@@ -20,6 +21,7 @@ class PatternParser
 		$defaults		= $route->getDefaults();
 		$argumentNames	= [];
 		$lastIndex		= array_key_last( $segments );
+		$defaultName	= NULL;
 		foreach( $segments as $index => $segment ){
 			$part	= new PatternPart();
 			if( str_starts_with( $segment, '(:' ) && str_ends_with( $segment, ')' ) ){
@@ -53,6 +55,15 @@ class PatternParser
 			}
 			else
 				$part->key	= $segment;
+			if( $part->hasDefault )
+				$defaultName	= $part->key;
+			else if( NULL !== $defaultName && !$part->optional && ( '' !== $segment || $index !== $lastIndex ) )	//  ending slash is allowed
+				throw new InvalidArgumentException( sprintf(
+					'Arguments having a default are only allowed at the end of route pattern, but "%s" follows "%s" in: %s',
+					$segment,
+					$defaultName,
+					$route->getPattern()
+				) );
 			$parts[]	= $part;
 		}
 		foreach( array_keys( $constraints + $defaults ) as $name )

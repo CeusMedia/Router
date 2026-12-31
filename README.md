@@ -83,7 +83,7 @@ Optional path segments use the existing `(:parameter)` syntax and are omitted wh
 
 ### Constraints, defaults, catch-all paths and conflicts
 
-Named parameters can be constrained by regular expressions. A default makes that path segment optional during matching and generation:
+Named parameters can be constrained by regular expressions. A default makes that path segment optional during matching and generation, so defaults are only allowed at the end of a pattern (`/a/:b/c` with a default for `b` is rejected):
 ```json
 {
     "pattern": "/users/:id",

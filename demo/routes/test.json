@@ -8,19 +8,28 @@
     {
         "controller": "Controller_Test",
         "action": "test",
-        "pattern": "\/test",
+        "pattern": "/test",
         "method": "GET"
     },
     {
         "controller": "Controller_Test",
         "action": "test",
-        "pattern": "\/test\/:a",
-        "method": "GET"
+        "pattern": "/test/:a",
+        "method": "GET,PATCH",
+        "meta": {"public": true}
     },
     {
         "controller": "Controller_Test",
         "action": "test",
-        "pattern": "\/test\/:a\/(:b)",
-        "method": "GET"
+        "pattern": "/test/:a/(:b)",
+        "method": "GET",
+        "roles": ["admin"],
+        "priority": "later"
+    },
+    {
+        "mode": "forward",
+        "pattern": "/old",
+        "method": "GET",
+        "target": "/test"
     }
 ]

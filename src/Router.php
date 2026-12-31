@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- *	...
+ *	Router for web and CLI requests, resolving request paths into routes.
  *
  *	Copyright (c) 2016-2026 Christian Würker (ceusmedia.de)
  *
@@ -37,7 +37,9 @@ use OutOfRangeException;
 use RuntimeException;
 
 /**
- *	...
+ *	Router for web and CLI requests, resolving request paths into routes.
+ *	Holds a registry of routes, which can be filled by route sources, and resolves using the request method.
+ *	On CLI, the method is set to CLI by default. For web requests, set the method using setMethod.
  *
  *	@category		Library
  *	@package		CeusMedia_Router
@@ -82,7 +84,7 @@ class Router
 	}
 
 	/**
-	 *	...
+	 *	Adds route to registry.
 	 *	@access		public
 	 *	@param		Route		$route			Route instance to add
 	 *	@return		self 		This instance for method chaining
@@ -157,6 +159,22 @@ class Router
 	}
 
 	/**
+	 *	Adds several routes to registry, saving to sources having autosave option once.
+	 *	@access		public
+	 *	@param		Route[]		$routes			Route instances to add
+	 *	@return		self 		This instance for method chaining
+	 *	@throws		DomainException			if a route is already registered (routes added before are kept)
+	 */
+	public function addRoutes( array $routes ): self
+	{
+		$this->registry->batch( static function( Registry $registry ) use ( $routes ): void {
+			foreach( $routes as $route )
+				$registry->add( $route );
+		} );
+		return $this;
+	}
+
+	/**
 	 *	Returns router registry object.
 	 *	@access		public
 	 *	@return		Registry 	Router registry object
@@ -167,7 +185,7 @@ class Router
 	}
 
 	/**
-	 *	...
+	 *	Returns all registered routes.
 	 *	@access		public
 	 *	@return		Route[] 		List of route instances
 	 */
@@ -177,9 +195,9 @@ class Router
 	}
 
 	/**
-	 *	...
+	 *	Returns registered routes of a controller.
 	 *	@access		public
-	 *	@param		string		$controller		...
+	 *	@param		string		$controller		Class name of controller
 	 *	@return		array 		List of route instances
 	 */
 	public function getRoutesByController( string $controller ): array
@@ -188,7 +206,9 @@ class Router
 	}
 
 	/**
-	 *	...
+	 *	Adds JSON file (with autosave) and JSON folder as route sources.
+	 *	Routes are loaded from the file, if existing. Otherwise, they are loaded from the folder and collected in the file.
+	 *	Since the file works as cache, delete it after changing routes files in folder.
 	 *	@access		public
 	 *	@param		string			$filePath		Path to routes file
 	 *	@param		string|NULL		$folderPath		Path to folder with routes files to assemble
@@ -200,6 +220,7 @@ class Router
 	 *	$router	= new Router();
 	 *	$router->getRegistry()->addSource( new JsonFile( $source ) );
 	 */
+	#[\Deprecated( message: 'use Registry::addSource() with JsonFile (autosave) and JsonFolder sources instead' )]
 	public function loadRoutesFromJsonFile( string $filePath, ?string $folderPath = NULL ): void
 	{
 		$sourceFile	= new JsonFileSource( $filePath );
@@ -207,16 +228,18 @@ class Router
 		$sourceFolder = new JsonFolderSource( $folderPath );
 		$this->registry->addSource( $sourceFile );
 		$this->registry->addSource( $sourceFolder );
-//		$this->registry->loadFromJsonFile( $filePath, $folderPath );
 	}
 
 	/**
-	 *	...
+	 *	Resolves path into route, using the set request method.
+	 *	Argument values are not URL-decoded, see Resolver::resolve.
 	 *	@access		public
-	 *	@param		string		$path			...
+	 *	@param		string		$path			Path to resolve, without query string
 	 *	@param		boolean		$strict			Flag: resolve in strict mode
-	 *	@return		Route|NULL
-	 *	@throws		ResolverException			if path is not a resolvable route
+	 *	@return		Route|NULL					Resolved route, NULL if not resolvable in non-strict mode
+	 *	@phpstan-return	($strict is true ? Route : Route|null)
+	 *	@throws		ResolverException			if path is not a resolvable route (strict mode only)
+	 *	@throws		RuntimeException			if no request method is set
 	 */
 	public function resolve( string $path, bool $strict = TRUE ): ?Route
 	{
@@ -228,19 +251,7 @@ class Router
 	}
 
 	/**
-	 *	...
-	 *	@access		public
-	 *	@param		string		$filePath		Path to routes file
-	 *	@return		self 		This instance for method chaining
-	 */
-/*	public function saveRoutes( string $filePath ): self
-	{
-		$this->registry->save( $filePath );
-		return $this;
-	}*/
-
-	/**
-	 *	Returns router registry object.
+	 *	Sets router registry object.
 	 *	@access		public
 	 *	@param		Registry	$registry		Registry object to set
 	 *	@return		self 		This instance for method chaining

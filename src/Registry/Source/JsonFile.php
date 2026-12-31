@@ -36,7 +36,6 @@ use CeusMedia\Router\Route;
 use CeusMedia\Router\Route\Factory as RouteFactory;
 use OutOfRangeException;
 use UnexpectedValueException;
-//use RuntimeException;
 
 /**
  *	JSON file route registry adapter.
@@ -54,6 +53,7 @@ class JsonFile extends AbstractSource implements SourceInterface
 	 *	@param		Registry		$registry
 	 *	@return		int
 	 */
+	#[\Override]
 	public function load( Registry $registry ): int
 	{
 		if( !file_exists( $this->resource ) )
@@ -64,7 +64,7 @@ class JsonFile extends AbstractSource implements SourceInterface
 		$factory	= new RouteFactory();
 		foreach( (array) $data as $item ){
 			if( !is_object( $item ) )
-				throw new UnexpectedValueException( 'Route definition must be an object' );
+				throw new UnexpectedValueException( 'Route set must be an object, '.get_debug_type( $item ).' given' );
 			if( !isset( $item->pattern ) || !is_string( $item->pattern ) )
 				throw new OutOfRangeException( 'Route set is missing pattern' );
 			$options	= array(
@@ -74,36 +74,16 @@ class JsonFile extends AbstractSource implements SourceInterface
 				'name'			=> $item->name ?? NULL,
 				'defaults'		=> $item->defaults ?? [],
 				'constraints'	=> $item->constraints ?? [],
+				'target'		=> $item->target ?? NULL,
 			);
-			if( isset( $item->mode ) ){
-				if( !is_string( $item->mode ) )
-					throw new UnexpectedValueException( 'Route mode must be a string' );
-				if( strlen( trim( $item->mode ) ) > 0 )
-					$options['mode']	= Route::getModeFromKey( $item->mode );
-			}
-			if( isset( $item->roles ) && is_array( $item->roles ) ){
-				$roles	= [];
-				foreach( $item->roles as $role ){
-					if( !is_scalar( $role ) && NULL !== $role )
-						throw new UnexpectedValueException( 'Route roles must be scalar values' );
-					$role	= (string) $role;
-					if( '' !== trim( $role ) )
-						$roles[]	= $role;
-				}
-				$options['roles']	= $roles;
-			}
-			else if( isset( $item->roles ) && is_string( $item->roles ) && strlen( trim( $item->roles ) ) > 0 )
-				$options['roles']	= preg_split( "/, */", trim( $item->roles ) );
-			if( isset( $options['roles'] ) && FALSE === $options['roles'] )
-				$options['roles']	= [];
+			if( isset( $item->mode ) )
+				$options['mode']		= $item->mode;											//  integer, numeric string or key, normalized by factory
+			if( isset( $item->roles ) )
+				$options['roles']	= $item->roles;										//  list or comma separated string, normalized by factory
 			if( isset( $item->meta ) && is_object( $item->meta ) )
 				$options['meta']	= $item->meta;
-			if( isset( $item->priority ) ){
-				if( !is_string( $item->priority ) )
-					throw new UnexpectedValueException( 'Route priority must be a string' );
-				if( strlen( trim( $item->priority ) ) > 0 )
-					$options['priority']	= Route::getPriorityFromKey( $item->priority );
-			}
+			if( isset( $item->priority ) )
+				$options['priority']	= $item->priority;										//  integer, numeric string or key, normalized by factory
 			$registry->add( $factory->create( $item->pattern, $options ) );
 			$counter++;
 		}
@@ -114,6 +94,7 @@ class JsonFile extends AbstractSource implements SourceInterface
 	 *	@param		Registry		$registry
 	 *	@return		int
 	 */
+	#[\Override]
 	public function save( Registry $registry ): int
 	{
 		$data	= [];
@@ -137,6 +118,8 @@ class JsonFile extends AbstractSource implements SourceInterface
 				$item['meta']	= (object) $route->getMeta();
 			if( Route::PRIORITY_NORMAL !== $route->getPriority() )
 				$item['priority']	= Route::getPriorityKey( $route->getPriority() );
+			if( '' !== $route->getTarget() )
+				$item['target']		= $route->getTarget();
 			$data[]	= $item;
 		}
 		return JsonFileWriter::save( $this->resource, $data, TRUE );

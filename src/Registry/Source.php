@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- *	...
+ *	Collection of route sources of a registry, loading and saving routes.
  *
  *	Copyright (c) 2016-2026 Christian Würker (ceusmedia.de)
  *
@@ -32,10 +32,9 @@ namespace CeusMedia\Router\Registry;
 use CeusMedia\Router\Registry;
 use CeusMedia\Router\Registry\Source\SourceInterface as SourceInterface;
 use Exception;
-use RuntimeException;
 
 /**
- *	...
+ *	Collection of route sources of a registry, loading and saving routes.
  *
  *	@category		Library
  *	@package		CeusMedia_Router_Registry
@@ -46,13 +45,13 @@ use RuntimeException;
  */
 class Source
 {
-	/** @var	list<SourceInterface>		$sources		List of ... */
+	/** @var	SourceInterface[]	$sources		List of registered route sources */
 	protected array $sources		= [];
 
 	/**
-	 *	...
+	 *	Adds route source to collection.
 	 *	@access		public
-	 *	@param		SourceInterface		$source		...
+	 *	@param		SourceInterface		$source		Route source to add
 	 *	@return		self
 	 */
 	public function addSource( SourceInterface $source ): self
@@ -61,35 +60,38 @@ class Source
 		return $this;
 	}
 
+	/**
+	 *	Loads routes into registry from the first source able to deliver them (cascade).
+	 *	Sources are understood as representations of the same set of routes, ordered from fast to slow,
+	 *	like a cache (e.g. Memcache) on top of a collected JSON file on top of a folder of JSON files.
+	 *	Sources are tried in order of registration, sources without autoload option are skipped.
+	 *	A source delivering no data (load result -1) passes on to the next source.
+	 *	After loading from a source, all sources before it having autosave option are filled with the loaded routes.
+	 *	@access		public
+	 *	@param		Registry		$registry		Registry to load routes into
+	 *	@param		boolean			$strict			Flag: throw exception of failing source, otherwise try next source
+	 *	@return		integer			Number of loaded routes, -1 if no source delivered data
+	 *	@throws		Exception		if loading or filling a source failed (strict mode only)
+	 */
 	public function load( Registry $registry, bool $strict = TRUE ): int
 	{
-		$nrLoadedSources	= 0;
-		if( $this->sources === [] )
-			throw new RuntimeException( 'No registry sources set' );
-		for( $i=0; $i<count($this->sources); $i++ ){
-			$result		= 0;
-			$loadSource	= $this->sources[$i];
+		foreach( $this->sources as $index => $source ){
+			if( TRUE !== (bool) $source->getOption( SourceInterface::OPTION_AUTOLOAD ) )
+				continue;
 			try{
-				if( (bool) $loadSource->getOption( SourceInterface::OPTION_AUTOLOAD ) ){
-					$result 	= $loadSource->load( $registry );
-					if( $result >= 0 ){
-						for( $j=$i-1; $j>=0; $j-- ){
-							$saveSource = $this->sources[$j];
-							if( (bool) $saveSource->getOption( SourceInterface::OPTION_AUTOLOAD ) )
-								if( (bool) $saveSource->getOption( SourceInterface::OPTION_AUTOSAVE ) )
-									$saveSource->save( $registry );
-						}
-						break;
-					}
-				}
-				$nrLoadedSources	+= $result;
+				$result	= $source->load( $registry );
 			}
 			catch( Exception $e ){
 				if( $strict )
-					throw new RuntimeException( 'Loading source failed', 0, $e );
+					throw $e;
+				continue;
 			}
+			if( $result < 0 )																	//  source has no data
+				continue;
+			$this->saveToSourcesBefore( $registry, $index );									//  fill sources before, like caches
+			return $result;
 		}
-		return $nrLoadedSources;
+		return -1;
 	}
 
 	/**
@@ -103,8 +105,29 @@ class Source
 		$counter = 0;
 		for( $i=0; $i<count($this->sources); $i++ ){
 			$saveSource	= $this->sources[$i];
-			if( (bool) $saveSource->getOption( SourceInterface::OPTION_AUTOSAVE ) ){
+			if( TRUE === (bool) $saveSource->getOption( SourceInterface::OPTION_AUTOSAVE ) ){
 				$saveSource->save( $registry );
+				$counter++;
+			}
+		}
+		return $counter;
+	}
+
+	/*  --  PROTECTED  --  */
+
+	/**
+	 *	Saves registry to all sources registered before the given index having autosave option enabled.
+	 *	@access		protected
+	 *	@param		Registry		$registry		Registry to save to sources
+	 *	@param		integer			$index			Index of source, which has been loaded
+	 *	@return		integer			Number of changed sources
+	 */
+	protected function saveToSourcesBefore( Registry $registry, int $index ): int
+	{
+		$counter	= 0;
+		foreach( array_slice( $this->sources, 0, $index ) as $source ){
+			if( TRUE === (bool) $source->getOption( SourceInterface::OPTION_AUTOSAVE ) ){
+				$source->save( $registry );
 				$counter++;
 			}
 		}

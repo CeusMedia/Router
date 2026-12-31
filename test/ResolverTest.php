@@ -11,10 +11,9 @@ use PHPUnit\Framework\TestCase;
 use CeusMedia\Router\Registry;
 use CeusMedia\Router\Route\Factory as RouteFactory;
 use CeusMedia\Router\Resolver;
+use PHPUnit\Framework\Attributes\CoversClass;
 
-/**
- *	@coversDefaultClass	\CeusMedia\Router\Resolver
- */
+#[CoversClass(\CeusMedia\Router\Resolver::class)]
 class ResolverTest extends TestCase
 {
 	protected RouteFactory $factoryCli;
@@ -140,7 +139,6 @@ class ResolverTest extends TestCase
 
 	/**
 	 *	Regression: static parts were used as regular expression, so a dot matched any character.
-	 *	@covers	::resolve
 	 */
 	public function test_resolve_staticPartIsNotRegExp(): void
 	{
@@ -155,7 +153,6 @@ class ResolverTest extends TestCase
 
 	/**
 	 *	Regression: static parts containing regex characters were not resolvable.
-	 *	@covers	::resolve
 	 */
 	public function test_resolve_staticPartWithRegExpCharacters(): void
 	{
@@ -172,14 +169,15 @@ class ResolverTest extends TestCase
 
 	/**
 	 *	Regression: a mismatch on the last pattern part was not detected.
-	 *	@covers	::resolve
 	 */
 	public function test_resolve_mismatchOnLastPart(): void
 	{
-		$this->registry->add( new Route( '/a/(:b)/c', 'GET' ) );
+		$this->registry->add( new Route( '/a/:b/c', 'GET' ) );
 
 		/** @noinspection PhpUnhandledExceptionInspection */
 		self::assertNull( $this->resolver->resolve( '/a/c', 'GET', FALSE ) );
+		/** @noinspection PhpUnhandledExceptionInspection */
+		self::assertNull( $this->resolver->resolve( '/a/b1/d', 'GET', FALSE ) );
 
 		/** @noinspection PhpUnhandledExceptionInspection */
 		$route	= $this->resolver->resolve( '/a/b1/c', 'GET', FALSE );
@@ -188,8 +186,65 @@ class ResolverTest extends TestCase
 	}
 
 	/**
-	 *	@covers	::resolve
+	 *	Regression: a wildcard route resolved on PATCH threw a DomainException.
 	 */
+	public function test_resolve_wildcardRouteOnPatch(): void
+	{
+		$this->registry->add( new Route( '/item/:id', '*' ) );
+
+		/** @noinspection PhpUnhandledExceptionInspection */
+		$route	= $this->resolver->resolve( '/item/1', 'PATCH' );
+		self::assertIsObject( $route, 'Route not resolved' );
+		self::assertSame( 'PATCH', $route->getMethod() );
+		self::assertEquals( ['id' => '1'], $route->getArguments() );
+		$registered	= array_values( $this->registry->index() );
+		self::assertSame( '*', $registered[0]->getMethod(), 'registered route is unchanged' );
+	}
+
+	/**
+	 *	Regression: a wildcard route resolved on an unsupported method threw a DomainException.
+	 */
+	public function test_resolve_wildcardRouteOnUnsupportedMethod(): void
+	{
+		$this->registry->add( new Route( '/item/:id', '*' ) );
+
+		self::assertFalse( $this->resolver->hasRouteForPath( '/item/1', 'TRACE' ) );
+		/** @noinspection PhpUnhandledExceptionInspection */
+		self::assertNull( $this->resolver->resolve( '/item/1', 'TRACE', FALSE ) );
+		self::expectException( ResolverException::class );
+		$this->resolver->resolve( '/item/1', 'TRACE' );
+	}
+
+	/**
+	 *	Cached regular expressions must follow changes of route pattern and method.
+	 */
+	public function test_resolve_afterPatternChange(): void
+	{
+		$route	= new Route( '/a/:id', 'GET' );
+		$this->registry->add( $route );
+		self::assertTrue( $this->resolver->hasRouteForPath( '/a/1', 'GET' ) );
+
+		$route->setPattern( '/b/:id' );
+		self::assertFalse( $this->resolver->hasRouteForPath( '/a/1', 'GET' ) );
+		self::assertTrue( $this->resolver->hasRouteForPath( '/b/1', 'GET' ) );
+
+		$route->setMethod( 'POST' );
+		self::assertFalse( $this->resolver->hasRouteForPath( '/b/1', 'GET' ) );
+		self::assertTrue( $this->resolver->hasRouteForPath( '/b/1', 'POST' ) );
+	}
+
+	/**
+	 *	Argument values are not URL-decoded by resolver.
+	 */
+	public function test_resolve_argumentsAreNotDecoded(): void
+	{
+		$this->registry->add( new Route( '/user/:name', 'GET' ) );
+		/** @noinspection PhpUnhandledExceptionInspection */
+		$route	= $this->resolver->resolve( '/user/a%20b', 'GET' );
+		self::assertIsObject( $route );
+		self::assertSame( ['name' => 'a%20b'], $route->getArguments() );
+	}
+
 	public function test_resolve_endingSlashIsOptional(): void
 	{
 		$this->registry->add( new Route( '/list/', 'GET' ) );
@@ -199,9 +254,6 @@ class ResolverTest extends TestCase
 		self::assertFalse( $this->resolver->hasRouteForPath( '/lists', 'GET' ) );
 	}
 
-	/**
-	 *	@covers	::resolve
-	 */
 	public function test_resolveConstraintsDefaultsAndCatchAll(): void
 	{
 		$userRoute	= ( new Route( '/users/:id', 'GET' ) )->setConstraints( ['id' => '\\d+'] );
@@ -220,26 +272,52 @@ class ResolverTest extends TestCase
 	}
 
 	/**
-	 *	@covers	::resolve
+	 *	Same method and pattern, but a default makes the argument optional, so cached expressions must not be shared.
 	 */
+	public function test_resolveSamePatternWithAndWithoutDefault(): void
+	{
+		$mandatory	= new Registry();
+		$mandatory->add( new Route( '/cached/:page', 'GET' ) );
+		self::assertNull( new Resolver( $mandatory )->resolve( '/cached', 'GET', FALSE ) );
+
+		$optional	= new Registry();
+		$optional->add( new Route( '/cached/:page', 'GET' )->setDefaults( ['page' => 1] ) );
+		self::assertSame( ['page' => '1'], new Resolver( $optional )->resolve( '/cached', 'GET', FALSE )?->getArguments() );
+	}
+
+	public function test_defaultsAreAllowedAtEndOfPatternOnly(): void
+	{
+		$this->registry->add( new Route( '/a/:b/:c/', 'GET' )->setDefaults( ['b' => 1, 'c' => 2] ) );
+		self::assertSame( ['b' => '1', 'c' => '2'], $this->resolver->resolve( '/a', 'GET', FALSE )?->getArguments() );
+
+		$this->registry->add( new Route( '/files/:type/:path*', 'GET' )->setDefaults( ['type' => 'all'] ) );
+		self::assertSame( ['type' => 'all', 'path' => NULL], $this->resolver->resolve( '/files', 'GET', FALSE )?->getArguments() );
+
+		foreach( ['/x/:b/c', '/x/:b/:c', '/x/:b/c/'] as $pattern ){
+			$count	= count( $this->registry->index() );
+			try{
+				$this->registry->add( new Route( $pattern, 'GET' )->setDefaults( ['b' => 1] ) );
+				self::fail( 'Default within pattern must be rejected: '.$pattern );
+			}
+			catch( InvalidArgumentException $e ){
+				self::assertStringContainsString( 'only allowed at the end', $e->getMessage() );
+			}
+			self::assertCount( $count, $this->registry->index() );
+		}
+	}
+
 	public function test_resolveRejectsInvalidPatternDefinitions(): void
 	{
 		$this->expectException( InvalidArgumentException::class );
 		$this->registry->add( new Route( '/files/:path*/download', 'GET' ) );
 	}
 
-	/**
-	 *	@covers	::resolve
-	 */
 	public function test_resolveParenthesesInStaticPart(): void
 	{
 		$this->registry->add( new Route( '/files/(draft)', 'GET' ) );
 		self::assertNotNull( $this->resolver->resolve( '/files/(draft)', 'GET', FALSE ) );
 	}
 
-	/**
-	 *	@covers	::analyzeRoutes
-	 */
 	public function test_analyzeRoutesDetectsUnreachableRoute(): void
 	{
 		$dynamicRoute	= new Route( '/items/:id', 'GET' );
@@ -253,9 +331,6 @@ class ResolverTest extends TestCase
 		self::assertSame( $dynamicRoute, $diagnostics[0]['conflictsWith'] );
 	}
 
-	/**
-	 *	@covers	::analyzeRoutes
-	 */
 	public function test_analyzeRoutesIgnoresDifferentPathLengths(): void
 	{
 		$this->registry->add( new Route( '/items', 'GET' ) );
@@ -264,9 +339,6 @@ class ResolverTest extends TestCase
 		self::assertSame( [], Resolver::analyzeRoutes( array_values( $this->registry->index() ) ) );
 	}
 
-	/**
-	 *	@covers	::analyzeRoutes
-	 */
 	public function test_analyzeRoutesDetectsAmbiguousRoutes(): void
 	{
 		$this->registry->add( ( new Route( '/users/:id', 'GET' ) )->setConstraints( ['id' => '\\d+'] ) );
@@ -277,9 +349,6 @@ class ResolverTest extends TestCase
 		self::assertSame( 'ambiguous', $diagnostics[0]['type'] );
 	}
 
-	/**
-	 *	@covers	::getRoutePatternParts
-	 */
 	public function test_getRoutePatternParts_CLI_SinglePathOnly(): void
 	{
 		$route		= $this->factoryCli->create( 'test' );
@@ -290,9 +359,6 @@ class ResolverTest extends TestCase
 		self::assertEquals( $assertion, $creation );
 	}
 
-	/**
-	 *	@covers	::getRoutePatternParts
-	 */
 	public function test_getRoutePatternParts_CLI_OneOptionalParam(): void
 	{
 		$route		= $this->factoryCli->create( 'test (:param)' );
@@ -305,9 +371,6 @@ class ResolverTest extends TestCase
 		self::assertEquals( $assertion, $creation );
 	}
 
-	/**
-	 *	@covers	::getRoutePatternParts
-	 */
 	public function test_getRoutePatternParts_Web_SinglePathOnly(): void
 	{
 		$route		= $this->factoryWeb->create( 'test' );
@@ -318,9 +381,6 @@ class ResolverTest extends TestCase
 		self::assertEquals( $assertion, $creation );
 	}
 
-	/**
-	 *	@covers	::getRoutePatternParts
-	 */
 	public function test_getRoutePatternParts_Web_DoublePathOnly(): void
 	{
 		$route		= $this->factoryWeb->create( 'test/path' );
@@ -332,9 +392,6 @@ class ResolverTest extends TestCase
 		self::assertEquals( $assertion, $creation );
 	}
 
-	/**
-	 *	@covers	::getRoutePatternParts
-	 */
 	public function test_getRoutePatternParts_Web_OneOptionalParam(): void
 	{
 		$route		= $this->factoryWeb->create( 'test/(:param)' );
@@ -346,9 +403,6 @@ class ResolverTest extends TestCase
 		self::assertEquals( $assertion, $creation );
 	}
 
-	/**
-	 *	@covers	::getRoutePatternParts
-	 */
 	public function test_getRoutePatternParts_Web_TwoOptionalParams(): void
 	{
 		$route		= $this->factoryWeb->create( 'test/(:param1)/(:param2)' );
@@ -361,9 +415,6 @@ class ResolverTest extends TestCase
 		self::assertEquals( $assertion, $creation );
 	}
 
-	/**
-	 *	@covers	::getRoutePatternParts
-	 */
 	public function test_getRoutePatternParts_Web_MixedParams(): void
 	{
 		$route		= $this->factoryWeb->create( 'test/:param1/(:param2)' );
@@ -376,9 +427,6 @@ class ResolverTest extends TestCase
 		self::assertEquals( $assertion, $creation );
 	}
 
-	/**
-	 *	@covers	::getRoutePatternParts
-	 */
 	public function test_getRoutePatternParts_Web_MixedPathAndParams(): void
 	{
 		$route		= $this->factoryWeb->create( 'test/path/:param1/(:param2)' );

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- *	...
+ *	Resolver of request paths into routes registered in a route registry.
  *
  *	Copyright (c) 2016-2026 Christian Würker (ceusmedia.de)
  *
@@ -34,7 +34,8 @@ use CeusMedia\Router\Route\PatternParser;
 use InvalidArgumentException;
 
 /**
- *	...
+ *	Resolver of request paths into routes registered in a route registry.
+ *	Routes are tried ordered by priority, the first matching route is returned as augmented clone.
  *
  *	@category		Library
  *	@package		CeusMedia_Router
@@ -48,8 +49,11 @@ class Resolver
 	/** @var	Registry		$registry		Registry instance */
 	protected Registry $registry;
 
+	/** @var	array<string,string>	$regExpCache	Map of regular expressions by route method and pattern */
+	protected static array $regExpCache	= [];
+
 	/**
-	 *	...
+	 *	Splits route pattern into pattern part objects, noting arguments and optional arguments.
 	 *	@static
 	 *	@access		public
 	 *	@param		Route		$route		Route object
@@ -80,8 +84,8 @@ class Resolver
 	/**
 	 *	Indicates whether a route can be resolved by path and method.
 	 *	@access		public
-	 *	@param		string		$path			...
-	 *	@param		string		$method			HTTP method (GET|POST|PUT|DELETE)
+	 *	@param		string		$path			Path to resolve, without query string
+	 *	@param		string		$method			Request method (GET|POST|PUT|PATCH|DELETE|…|CLI)
 	 *	@return		boolean
 	 */
 	public function hasRouteForPath( string $path, string $method = 'GET' ): bool
@@ -99,18 +103,21 @@ class Resolver
 	 *	Iterates registered routes and matches given path against route pattern, if HTTP method applies.
 	 *	Having a matching route, this route will be returned augmented by parsed arguments.
 	 *	Otherwise, a custom exception will be thrown having strict mode enabled (default).
-	 *	In non-strict mode the returned value will be FALSE.
+	 *	In non-strict mode the returned value will be NULL.
+	 *	Argument values are taken from the path as given, they are NOT URL-decoded.
+	 *	Resolve the encoded path and decode the argument values afterward (e.g. rawurldecode), if needed.
+	 *	Decoding the path before would break on encoded whitespace or slashes within argument values.
 	 *	@access		public
 	 *	@param		string		$path			Path to resolve
 	 *	@param		string		$method			HTTP method used
-	 *	@param		boolean		$strict			Throw exception if not resolvable, otherwise return FALSE
+	 *	@param		boolean		$strict			Throw exception if not resolvable, otherwise return NULL
 	 *	@return		Route|null					Route object with inserted arguments
+	 *	@phpstan-return	($strict is true ? Route : Route|null)
 	 *	@throws		ResolverException			if path is not a resolvable route
 	 */
 	public function resolve( string $path, string $method = "GET", bool $strict = TRUE ): ?Route
 	{
-		Log::debug( 'Router Resolver: resolve' );
-		Log::debug( '> path: '.$path );
+		Log::debug( 'Router Resolver: resolve path: '.$path );
 		if( $method === 'CLI' ){
 			$delimiter	= ' ';
 		}
@@ -120,10 +127,12 @@ class Resolver
 			self::regExpReplaceInString( "@^/+@", "/", $path );
 		}
 		$partsPath	= explode( $delimiter, $path );													//  split path into parts
-		Log::debug( '> path parts: '.json_encode( $partsPath ) );
+		Log::debug( '> path parts:', $partsPath );
 		$method		= strtoupper( $method );
 		foreach( self::orderRoutesByPriority( array_values( $this->registry->index() ) ) as $route ){
 			if( !$route->isMethod( $method ) )														//  method is not matching
+				continue;
+			if( !in_array( $method, $route->supportedMethods, TRUE ) )								//  method is not supported, e.g. on wildcard route
 				continue;
 
 			$pattern	= self::getRoutePatternRegExp( $route );
@@ -132,7 +141,7 @@ class Resolver
 				continue;
 
 			$partsPattern	= self::getRoutePatternParts( $route );
-			Log::debug( '> pattern parts: ', $partsPattern );
+			Log::debug( '> pattern parts:', $partsPattern );
 			if( 'CLI' !== $method ){
 				$arguments	= self::matchWebRouteParts( $partsPath, $partsPattern );
 				if( NULL === $arguments )
@@ -168,12 +177,11 @@ class Resolver
 			$arguments	= [];
 			foreach( $partsPattern as $nr => $part )
 				if( $part->argument )
-					$arguments[$part->key]	= $partsPath[$nr] ?? NULL;
+					$arguments[$part->key]	= is_string( $part->value ) ? $part->value : NULL;
 
 			$resolvedRoute	= clone( $route );														//  avoid changes in original router registry object
 			$resolvedRoute->setArguments( $arguments );												//  augment route by values for arguments in pattern
 			$resolvedRoute->setMethod( $method );													//  specify used HTTP method
-//			$resolvedRoute->setOrigin( ... );														//  set previous route
 			return $resolvedRoute;																	//  return augmented route object clone
 		}
 		if( $strict )
@@ -416,18 +424,11 @@ class Resolver
 	}
 
 	/**
-	 *	@access		protected
-	 *	@static
-	 *	@param		string		$regExp
-	 *	@param		string		$replace
-	 *	@param		string		$string
-	 *	@return		void
-	 */
-	/**
 	 *	Builds regular expression (without delimiters and anchors) for a route pattern.
 	 *	Static pattern parts are quoted, so regex characters (like . + ?) are matched literally.
-	 *	Arguments are replaced by placeholders: mandatory ones by \S+, optional ones by (\S+)?.
+	 *	Arguments are replaced by placeholders, optional ones (or having a default) may be missing.
 	 *	The regular expression is meant to be used with delimiter @.
+	 *	Built expressions are cached by route method, pattern and names of arguments having a default.
 	 *	@access		protected
 	 *	@static
 	 *	@param		Route		$route
@@ -435,41 +436,44 @@ class Resolver
 	 */
 	protected static function getRoutePatternRegExp( Route $route ): string
 	{
+		$key	= $route->getMethod().'::'.$route->getPattern();
+		if( [] !== $route->getDefaults() )										//  arguments having a default are optional
+			$key	.= '::'.implode( ',', array_keys( $route->getDefaults() ) );
+		if( !array_key_exists( $key, self::$regExpCache ) )
+			self::$regExpCache[$key]	= self::buildRoutePatternRegExp( $route );
+		return self::$regExpCache[$key];
+	}
+
+	/**
+	 *	Builds regular expression for a route pattern, see getRoutePatternRegExp.
+	 *	@access		protected
+	 *	@static
+	 *	@param		Route		$route
+	 *	@return		string
+	 */
+	protected static function buildRoutePatternRegExp( Route $route ): string
+	{
 		if( 'CLI' !== $route->getMethod() )
 			return self::getRoutePatternRegExpForWeb( $route );
-		return self::getRoutePatternRegExpLegacy( $route );
-	}
-
-	protected static function getRoutePatternRegExpLegacy( Route $route ): string
-	{
-		if( 'CLI' === $route->getMethod() ){
-			$parts	= [];
-			foreach( explode( ' ', $route->getPattern() ) as $part ){
-				if( 1 === preg_match( '@^\(:.+\)$@', $part ) )										//  optional argument
-					$parts[]	= '(\S+)?';
-				else if( str_starts_with( $part, ':' ) )											//  mandatory argument
-					$parts[]	= '\S+';
-				else																				//  static part
-					$parts[]	= preg_quote( $part, '@' );
-			}
-			return implode( '(\s+)?', $parts );
-		}
-		$segments	= explode( '/', $route->getPattern() );
-		$regExp		= preg_quote( (string) array_shift( $segments ), '@' );						//  part before first slash, usually empty
-		$lastIndex	= count( $segments ) - 1;
-		foreach( $segments as $index => $segment ){
-			if( 1 === preg_match( '@^\(:[^/]+\)$@', $segment ) )										//  optional argument, slash included
-				$regExp	.= '(/\S+)?';
-			else if( str_starts_with( $segment, ':' ) )												//  mandatory argument
-				$regExp	.= '/\S+';
-			else if( '' === $segment && $index === $lastIndex )										//  ending slash is optional
-				$regExp	.= '/?';
+		$parts	= [];
+		foreach( explode( ' ', $route->getPattern() ) as $part ){
+			if( 1 === preg_match( '@^\(:.+\)$@', $part ) )											//  optional argument
+				$parts[]	= '(\S+)?';
+			else if( str_starts_with( $part, ':' ) )												//  mandatory argument
+				$parts[]	= '\S+';
 			else																					//  static part
-				$regExp	.= '/'.preg_quote( $segment, '@' );
+				$parts[]	= preg_quote( $part, '@' );
 		}
-		return $regExp;
+		return implode( '(\s+)?', $parts );
 	}
 
+	/**
+	 *	Builds regular expression for a route pattern of a web request.
+	 *	@access		protected
+	 *	@static
+	 *	@param		Route		$route
+	 *	@return		string
+	 */
 	protected static function getRoutePatternRegExpForWeb( Route $route ): string
 	{
 		$parts		= PatternParser::parse( $route );
@@ -493,6 +497,16 @@ class Resolver
 		return $regExp;
 	}
 
+	/**
+	 *	Replaces matches of regular expression in string, given by reference.
+	 *	@access		protected
+	 *	@static
+	 *	@param		string		$regExp
+	 *	@param		string		$replace
+	 *	@param		string		$string
+	 *	@return		void
+	 *	@throws		InvalidArgumentException	if replacement failed
+	 */
 	protected static function regExpReplaceInString( string $regExp, string $replace, string & $string ): void
 	{
 		$result	= preg_replace( $regExp, $replace, $string );
@@ -515,8 +529,6 @@ class Resolver
 
 		foreach( $routes as $route )
 			$map[$route->getPriority()][]	= $route;
-//		return array_merge( ...array_filter( $map ) );
-
 		$map	= array_filter( $map );
 		return array_merge( ...$map );
 	}

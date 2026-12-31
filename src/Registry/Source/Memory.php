@@ -52,10 +52,13 @@ class Memory extends AbstractSource implements SourceInterface
 	/**
 	 *	Register routes from list of routes from this class member 'routes'.
 	 *	@param		Registry	$registry
-	 *	@return		int
+	 *	@return		int			Number of loaded routes, -1 if no routes are stored
 	 */
+	#[\Override]
 	public function load( Registry $registry ): int
 	{
+		if( [] === $this->routes )
+			return -1;
 		foreach( $this->routes as $route )
 			$registry->add( $route );
 		return count( $this->routes );
@@ -66,6 +69,7 @@ class Memory extends AbstractSource implements SourceInterface
 	 *	@param		Registry		$registry
 	 *	@return		int
 	 */
+	#[\Override]
 	public function save( Registry $registry ): int
 	{
 		$this->routes	= [];

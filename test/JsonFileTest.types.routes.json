@@ -1,0 +1,26 @@
+[
+	{
+		"pattern": "/int",
+		"method": "GET",
+		"mode": 1,
+		"priority": 2
+	},
+	{
+		"pattern": "/numeric",
+		"method": "GET",
+		"mode": "2",
+		"priority": "4"
+	},
+	{
+		"pattern": "/key",
+		"method": "GET",
+		"mode": "Controller",
+		"priority": "Latest"
+	},
+	{
+		"pattern": "/old",
+		"method": "GET",
+		"mode": "forward",
+		"target": "/new"
+	}
+]

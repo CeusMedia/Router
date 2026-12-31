@@ -6,16 +6,14 @@ namespace CeusMedia\RouterTest;
 use DomainException;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
-use PHPUnit\Framework\Constraint\IsType;
-use PHPUnit\Framework\NativeType;
 use CeusMedia\Router\Route;
 use CeusMedia\Router\Route\Factory as RouteFactory;
 use RangeException;
 use TypeError;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
-/**
- *	@coversDefaultClass	\CeusMedia\Router\Route
- */
+#[CoversClass(\CeusMedia\Router\Route::class)]
 class RouteTest extends TestCase
 {
 	protected RouteFactory $factory;
@@ -26,9 +24,6 @@ class RouteTest extends TestCase
 		$this->factory->setDefaultMethod( 'GET' );
 	}
 
-	/**
-	 *	@covers	::getAction
-	 */
 	public function testGetAction(): void
 	{
 		$route	= $this->factory->create( 'test' );
@@ -41,10 +36,6 @@ class RouteTest extends TestCase
 		self::assertSame( 'TEST2', $route->getAction() );
 	}
 
-	/**
-	 *	@covers	::getName
-	 *	@covers	::setName
-	 */
 	public function testGetName(): void
 	{
 		$route	= $this->factory->create( 'test' );
@@ -57,9 +48,6 @@ class RouteTest extends TestCase
 		self::assertNull( $route->getName() );
 	}
 
-	/**
-	 *	@covers	::getController
-	 */
 	public function testGetController(): void
 	{
 		$route	= $this->factory->create( 'test' );
@@ -72,9 +60,6 @@ class RouteTest extends TestCase
 		self::assertSame( 'TEST2', $route->getController() );
 	}
 
-	/**
-	 *	@covers	::getMethod
-	 */
 	public function testGetMethod(): void
 	{
 		$route	= $this->factory->create( 'test' );
@@ -90,9 +75,6 @@ class RouteTest extends TestCase
 		self::assertSame( 'POST,GET', $route->getMethod() );
 	}
 
-	/**
-	 *	@covers	::getMode
-	 */
 	public function testGetMode(): void
 	{
 		$route	= $this->factory->create( 'test' );
@@ -108,10 +90,6 @@ class RouteTest extends TestCase
 		self::assertSame( Route::MODE_FORWARD, $route->getMode() );
 	}
 
-	/**
-	*	@covers	::getArguments
-	*	@covers	::setArguments
-	 */
 	public function testGetArguments(): void
 	{
 		$route	= $this->factory->create( 'test' );
@@ -122,10 +100,6 @@ class RouteTest extends TestCase
 		self::assertSame( $arguments, $route->getArguments() );
 	}
 
-	/**
-	*	@covers	::getOrigin
-	*	@covers	::setOrigin
-	 */
 	public function testGetOrigin(): void
 	{
 		$route	= $this->factory->create( 'test' );
@@ -135,9 +109,6 @@ class RouteTest extends TestCase
 		self::assertSame( $route, $route->getOrigin() );
 	}
 
-	/**
-	 *	@covers	::getPattern
-	 */
 	public function testGetPattern(): void
 	{
 		$route	= $this->factory->create( 'test' );
@@ -149,8 +120,17 @@ class RouteTest extends TestCase
 	}
 
 	/**
-	 *	@covers	::getPriorityFromKey
+	 *	Regression: the route ID depended on the order of methods.
 	 */
+	public function testGetIdIgnoresOrderOfMethods(): void
+	{
+		$id	= new Route( '/a', 'GET,POST' )->getId();
+		self::assertSame( $id, new Route( '/a', 'POST,GET' )->getId() );
+		self::assertSame( $id, new Route( '/a', 'post|get' )->getId() );
+		self::assertNotSame( $id, new Route( '/a', 'GET' )->getId() );
+		self::assertNotSame( $id, new Route( '/b', 'GET,POST' )->getId() );
+	}
+
 	public function testGetPriorityFromKey(): void
 	{
 		self::assertEquals( 1, Route::getPriorityFromKey( Route::PRIORITY_KEY_EARLIEST ) );
@@ -161,17 +141,21 @@ class RouteTest extends TestCase
 	}
 
 	/**
-	 *	@covers	::getPriorityFromKey
+	 *	Regression: keys not in lower case raised a TypeError.
 	 */
+	public function testGetPriorityFromKeyIsCaseInsensitive(): void
+	{
+		self::assertEquals( Route::PRIORITY_LATER, Route::getPriorityFromKey( 'Later' ) );
+		self::assertEquals( Route::PRIORITY_EARLIEST, Route::getPriorityFromKey( 'EARLIEST' ) );
+		self::assertEquals( Route::PRIORITY_NORMAL, Route::getPriorityFromKey( ' normal ' ) );
+	}
+
 	public function testGetPriorityFromKeyException(): void
 	{
 		self::expectException( RangeException::class );
-		Route::getPriorityFromKey( 'invalid' );
+		(void) Route::getPriorityFromKey( 'invalid' );
 	}
 
-	/**
-	 *	@covers	::getPriorityKey
-	 */
 	public function testGetPriorityKey(): void
 	{
 		self::assertEquals( 'earliest', Route::getPriorityKey( Route::PRIORITY_EARLIEST ) );
@@ -181,18 +165,12 @@ class RouteTest extends TestCase
 		self::assertEquals( 'latest', Route::getPriorityKey( Route::PRIORITY_LATEST ) );
 	}
 
-	/**
-	 *	@covers	::getPriorityKey
-	 */
 	public function testGetPriorityKeyException(): void
 	{
 		self::expectException( RangeException::class );
-		Route::getPriorityKey( -1 );
+		(void) Route::getPriorityKey( -1 );
 	}
 
-	/**
-	 *	@covers	::getRoles
-	 */
 	public function testGetRoles(): void
 	{
 		$route	= $this->factory->create( 'test' );
@@ -203,9 +181,6 @@ class RouteTest extends TestCase
 		self::assertSame( $roles, $route->getRoles() );
 	}
 
-	/**
-	 *	@covers	::isMethod
-	 */
 	public function testMeta(): void
 	{
 		$route	= new Route( '/test', 'GET' );
@@ -245,23 +220,16 @@ class RouteTest extends TestCase
 		self::assertTrue( $route->isMethod( 'OPTIONS' ) );
 	}
 
-	/**
-	 *	@covers	::setAction
-	 */
 	public function testSetAction(): void
 	{
 		$route	= $this->factory->create( 'test' );
 		$result	= $route->setController( 'SomethingElse' );
-		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 
 		$route->setAction( 'TEST2');
 		self::assertSame( 'TEST2', $route->getAction() );
 	}
 
-	/**
-	 *	@covers	::setAction
-	 */
 	public function testSetActionExceptionOnEmpty(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -269,9 +237,6 @@ class RouteTest extends TestCase
 		$route->setAction( '' );
 	}
 
-	/**
-	 *	@covers	::setAction
-	 */
 	public function testSetActionExceptionOnContainsWhitespace1(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -279,9 +244,6 @@ class RouteTest extends TestCase
 		$route->setAction( ' ' );
 	}
 
-	/**
-	 *	@covers	::setAction
-	 */
 	public function testSetActionExceptionOnContainsWhitespace2(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -289,9 +251,6 @@ class RouteTest extends TestCase
 		$route->setAction( ' methodName' );
 	}
 
-	/**
-	 *	@covers	::setAction
-	 */
 	public function testSetActionExceptionOnContainsWhitespace3(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -299,9 +258,6 @@ class RouteTest extends TestCase
 		$route->setAction( 'methodName ' );
 	}
 
-	/**
-	 *	@covers	::setAction
-	 */
 	public function testSetActionExceptionOnContainsWhitespace4(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -309,9 +265,6 @@ class RouteTest extends TestCase
 		$route->setAction( 'method Name' );
 	}
 
-	/**
-	 *	@covers	::setAction
-	 */
 	public function testSetActionExceptionOnContainsInvalidCharacter1(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -319,14 +272,10 @@ class RouteTest extends TestCase
 		$route->setAction( 'method-name' );
 	}
 
-	/**
-	 *	@covers	::setController
-	 */
 	public function testSetController(): void
 	{
 		$route	= $this->factory->create( 'test' );
 		$result	= $route->setController( 'SomethingElse' );
-		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 
 		$route->setController( 'TEST2');
@@ -339,9 +288,6 @@ class RouteTest extends TestCase
 		self::assertSame( '\\Namespace\\Package\\ClassName', $route->getController() );
 	}
 
-	/**
-	 *	@covers	::setController
-	 */
 	public function testSetControllerExceptionOnEmpty(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -349,9 +295,6 @@ class RouteTest extends TestCase
 		$route->setController( '' );
 	}
 
-	/**
-	 *	@covers	::setController
-	 */
 	public function testSetControllerExceptionOnContainsWhitespace1(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -359,9 +302,6 @@ class RouteTest extends TestCase
 		$route->setController( ' ' );
 	}
 
-	/**
-	 *	@covers	::setController
-	 */
 	public function testSetControllerExceptionOnContainsWhitespace2(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -369,9 +309,6 @@ class RouteTest extends TestCase
 		$route->setController( ' ClassName' );
 	}
 
-	/**
-	 *	@covers	::setController
-	 */
 	public function testSetControllerExceptionOnContainsWhitespace3(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -379,9 +316,6 @@ class RouteTest extends TestCase
 		$route->setController( 'ClassName ' );
 	}
 
-	/**
-	 *	@covers	::setController
-	 */
 	public function testSetControllerExceptionOnContainsWhitespace4(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -389,9 +323,6 @@ class RouteTest extends TestCase
 		$route->setController( 'Class Name' );
 	}
 
-	/**
-	 *	@covers	::setController
-	 */
 	public function testSetControllerExceptionOnContainsInvalidCharacter1(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -399,65 +330,45 @@ class RouteTest extends TestCase
 		$route->setController( 'class-name' );
 	}
 
-	/**
-	 *	@covers	::setMethod
-	 */
 	public function testSetMethod(): void
 	{
 		$route	= $this->factory->create( 'test' );
 		$result	= $route->setMethod( 'GET' );
-		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 
-		$route->setMethod( 'POST' );
-		self::assertThat( $route->getMethod(), self::identicalTo( 'POST' ) );
+		self::assertSame( 'POST', $route->setMethod( 'POST' )->getMethod() );
 
-		$route->setMethod( ' POST' );
-		self::assertThat( $route->getMethod(), self::identicalTo( 'POST' ) );
+		self::assertSame( 'POST', $route->setMethod( ' POST' )->getMethod() );
 
-		$route->setMethod( 'POST ' );
-		self::assertThat( $route->getMethod(), self::identicalTo( 'POST' ) );
+		self::assertSame( 'POST', $route->setMethod( 'POST ' )->getMethod() );
 
-		$route->setMethod( ',POST,' );
-		self::assertThat( $route->getMethod(), self::identicalTo( 'POST' ) );
+		self::assertSame( 'POST', $route->setMethod( ',POST,' )->getMethod() );
 
-		$route->setMethod( 'GET,POST' );
-		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
+		self::assertSame( 'GET,POST', $route->setMethod( 'GET,POST' )->getMethod() );
 
-		$route->setMethod( ',GET,POST,' );
-		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
+		self::assertSame( 'GET,POST', $route->setMethod( ',GET,POST,' )->getMethod() );
 
-		$route->setMethod( ' GET , POST ' );
-		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
+		self::assertSame( 'GET,POST', $route->setMethod( ' GET , POST ' )->getMethod() );
 
-		$route->setMethod( 'GET|POST' );
-		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
+		self::assertSame( 'GET,POST', $route->setMethod( 'GET|POST' )->getMethod() );
 
-		$route->setMethod( '|GET|POST|' );
-		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
+		self::assertSame( 'GET,POST', $route->setMethod( '|GET|POST|' )->getMethod() );
 
-		$route->setMethod( ' GET | POST ' );
-		self::assertThat( $route->getMethod(), self::identicalTo( 'GET,POST' ) );
+		self::assertSame( 'GET,POST', $route->setMethod( ' GET | POST ' )->getMethod() );
 
-		$route->setMethod( '*' );
-		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
+		self::assertSame( 'PATCH', $route->setMethod( 'patch' )->getMethod() );
 
-		$route->setMethod( ',*,' );
-		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
+		self::assertSame( '*', $route->setMethod( '*' )->getMethod() );
 
-		$route->setMethod( '|*|' );
-		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
+		self::assertSame( '*', $route->setMethod( ',*,' )->getMethod() );
 
-		$route->setMethod( '*,POST' );
-		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
+		self::assertSame( '*', $route->setMethod( '|*|' )->getMethod() );
 
-		$route->setMethod( ',*|POST|GET,' );
-		self::assertThat( $route->getMethod(), self::identicalTo( '*' ) );
+		self::assertSame( '*', $route->setMethod( '*,POST' )->getMethod() );
+
+		self::assertSame( '*', $route->setMethod( ',*|POST|GET,' )->getMethod() );
 	}
 
-	/**
-	 *	@covers	::setMethod
-	 */
 	public function testSetMethodExceptionOnInvalidMethod(): void
 	{
 		self::expectException( DomainException::class );
@@ -465,14 +376,10 @@ class RouteTest extends TestCase
 		$route->setMethod( 'invalid' );
 	}
 
-	/**
-	 *	@covers	::setMode
-	 */
 	public function testSetMode(): void
 	{
 		$route	= $this->factory->create( 'test' );
 		$result	= $route->setMode( Route::MODE_UNKNOWN );
-		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 		self::assertSame( Route::MODE_UNKNOWN, $route->getMode() );
 
@@ -486,9 +393,6 @@ class RouteTest extends TestCase
 		self::assertSame( Route::MODE_FORWARD, $route->getMode() );
 	}
 
-	/**
-	 *	@covers	::setMode
-	 */
 	public function testSetMode_invalidToUnknown(): void
 	{
 		self::expectException( RangeException::class );
@@ -496,27 +400,19 @@ class RouteTest extends TestCase
 		$route->setMode( -15 );
 	}
 
-	/**
-	 *	@covers	::setPattern
-	 */
 	public function testSetPattern(): void
 	{
 		$route	= $this->factory->create( 'test' );
 		$result	= $route->setPattern( '123' );
-		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 		self::assertSame( '123', $route->getPattern() );
 
 		$result	= $route->setPattern( '/path/to/some/action[/:action]' );
-		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 		self::assertSame( '/path/to/some/action[/:action]', $route->getPattern() );
 
 	}
 
-	/**
-	 *	@covers	::setPattern
-	 */
 	public function testSetPatternException1(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -524,9 +420,6 @@ class RouteTest extends TestCase
 		$route->setPattern( ' 123' );
 	}
 
-	/**
-	 *	@covers	::setPattern
-	 */
 	public function testSetPatternException2(): void
 	{
 		self::expectException( InvalidArgumentException::class );
@@ -535,13 +428,42 @@ class RouteTest extends TestCase
 	}
 
 	/**
-	 *	@covers	::setRoles
+	 *	Optional arguments are allowed at the end of pattern, also followed by other optional arguments.
 	 */
+	public function testSetPatternWithOptionalArgumentsAtEnd(): void
+	{
+		self::assertSame( '/a/:b/(:c)', new Route( '/a/:b/(:c)', 'GET' )->getPattern() );
+		self::assertSame( '/a/(:b)/(:c)', new Route( '/a/(:b)/(:c)', 'GET' )->getPattern() );
+		self::assertSame( '/a/(:b)/', new Route( '/a/(:b)/', 'GET' )->getPattern() );
+		self::assertSame( 'a :b (:c) (:d)', new Route( 'a :b (:c) (:d)', 'CLI' )->getPattern() );
+	}
+
+	/**
+	 *	@return		array<string,array{string,string}>
+	 */
+	public static function patternsWithOptionalArgumentNotAtEndProvider(): array
+	{
+		return [
+			'web, static part after optional'			=> ['/a/(:b)/c', 'GET'],
+			'web, mandatory argument after optional'	=> ['/a/(:b)/:c', 'GET'],
+			'web, empty part after optional'			=> ['/a/(:b)//(:c)', 'GET'],
+			'cli, static part after optional'			=> ['a (:b) c', 'CLI'],
+			'cli, mandatory argument after optional'	=> ['a (:b) :c', 'CLI'],
+		];
+	}
+
+	#[DataProvider( 'patternsWithOptionalArgumentNotAtEndProvider' )]
+	public function testSetPatternExceptionOnOptionalArgumentNotAtEnd( string $pattern, string $method ): void
+	{
+		self::expectException( InvalidArgumentException::class );
+		self::expectExceptionMessage( 'Optional arguments are only allowed at the end' );
+		new Route( $pattern, $method );
+	}
+
 	public function testSetRoles(): void
 	{
 		$route	= $this->factory->create( 'test' );
 		$result	= $route->setRoles( array() );
-		self::assertThat( $result, new IsType( NativeType::Object ) );
 		self::assertSame( Route::class, get_class( $result ) );
 		self::assertSame( array(), $route->getRoles() );
 
@@ -550,9 +472,6 @@ class RouteTest extends TestCase
 		self::assertSame( $roles, $route->getRoles() );
 	}
 
-	/**
-	 *	@covers	::getModeFromKey
-	 */
 	public function testGetModeFromKey(): void
 	{
 		$expected = Route::MODE_CONTROLLER;
@@ -577,18 +496,12 @@ class RouteTest extends TestCase
 		self::assertEquals( $expected, Route::getModeFromKey( 'invalid', FALSE ) );
 	}
 
-	/**
-	 *	@covers	::getModeFromKey
-	 */
 	public function testGetModeFromKeyException(): void
 	{
 		self::expectException( RangeException::class );
-		Route::getModeFromKey( 'invalid' );
+		(void) Route::getModeFromKey( 'invalid' );
 	}
 
-	/**
-	 *	@covers	::getModeKey
-	 */
 	public function testGetModeKey(): void
 	{
 		self::assertEquals( 'unknown', Route::getModeKey( Route::MODE_UNKNOWN ));
@@ -599,19 +512,12 @@ class RouteTest extends TestCase
 		self::assertEquals( 'unknown', Route::getModeKey( -1, FALSE ));
 	}
 
-	/**
-	 *	@covers	::getModeKey
-	 */
 	public function testGetModeKeyException(): void
 	{
 		self::expectException( RangeException::class );
-		Route::getModeKey( -1 );
+		(void) Route::getModeKey( -1 );
 	}
 
-	/**
-	 *	@covers	::getTarget
-	 *	@covers	::setTarget
-	 */
 	public function testGetSetTarget(): void
 	{
 		$route	= new Route( 'a' );

@@ -5,15 +5,11 @@ namespace CeusMedia\RouterTest\Route;
 
 use PHPUnit\Framework\TestCase;
 use CeusMedia\Router\Route\PatternPart as RoutePatternPart;
+use PHPUnit\Framework\Attributes\CoversClass;
 
-/**
- *	@coversDefaultClass	\CeusMedia\Router\Route\PatternPart
- */
+#[CoversClass(\CeusMedia\Router\Route\PatternPart::class)]
 class PatternPartTest extends TestCase
 {
-	/**
-	 *	@covers	::create
-	 */
 	public function testCreate(): void
 	{
 		$part	= RoutePatternPart::create( 'key1', TRUE, TRUE, 'mixed' );

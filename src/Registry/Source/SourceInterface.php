@@ -43,19 +43,14 @@ use CeusMedia\Router\Registry;
  */
 interface SourceInterface
 {
-	const OPTION_AUTOLOAD		= 1;
-	const OPTION_AUTOSAVE		= 2;
+	const int OPTION_AUTOLOAD		= 1;
+	const int OPTION_AUTOSAVE		= 2;
 
 	/**
 	 *	@param		string|NULL		$resource
 	 *	@return		SourceInterface
 	 */
 	public static function create( ?string $resource = NULL ): SourceInterface;
-
-	/**
-	 *	@param		string|NULL		$resource
-	 */
-	public function __construct( ?string $resource = NULL );
 
 	/**
 	 *	@param		int			$key
@@ -69,23 +64,24 @@ interface SourceInterface
 	public function getResource(): ?string;
 
 	/**
+	 *	Loads routes into registry.
 	 *	@param		Registry		$registry
-	 *	@return		int
+	 *	@return		int				Number of loaded routes, -1 if source has no data (e.g. missing file or empty cache)
 	 */
 	public function load( Registry $registry ): int;
 
 	/**
 	 *	@param		int				$key
 	 *	@param		mixed|NULL		$value
-	 *	@return		mixed
+	 *	@return		SourceInterface
 	 */
-	public function setOption( int $key, mixed $value = NULL ): mixed;
+	public function setOption( int $key, mixed $value = NULL ): SourceInterface;
 
 	/**
 	 *	@param		string			$resource
-	 *	@return		AbstractSource
+	 *	@return		SourceInterface
 	 */
-	public function setResource( string $resource ): AbstractSource;
+	public function setResource( string $resource ): SourceInterface;
 
 	/**
 	 *	@param		Registry		$registry

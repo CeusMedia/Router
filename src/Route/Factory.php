@@ -31,6 +31,7 @@ namespace CeusMedia\Router\Route;
 
 use CeusMedia\Router\Route;
 use InvalidArgumentException;
+use RangeException;
 
 /**
  *	Factory for route objects.
@@ -54,10 +55,13 @@ class Factory
 	 *	Creates a route object by a request pattern.
 	 *	Will apply default method and mode, if set.
 	 *	Given options will override defaults.
-	 *	@param		string		$pattern
-	 *	@param		array<string,mixed>	$options
+	 *	Mode and priority can be given as integer, numeric string or key (e.g. "controller", "later").
+	 *	@param		string					$pattern
+	 *	@param		array<string,mixed>		$options		Map of method, mode, controller, action, name, defaults, constraints, roles, meta, priority, target
 	 *	@return		Route
+	 *	@throws		InvalidArgumentException	if an option is of unsupported type
 	 */
+	#[\NoDiscard]
 	public function create( string $pattern, array $options = [] ): Route
 	{
 		$options	= array_merge( [
@@ -71,26 +75,18 @@ class Factory
 			'roles'			=> [],
 			'meta'			=> [],
 			'priority'		=> NULL,
+			'target'		=> NULL,
 		], $options );
 
-		$method	= $options['method'];
-		if( NULL !== $method && !is_string( $method ) )
-			throw new InvalidArgumentException( 'Route method must be a string or null' );
-		$mode	= $options['mode'];
-		if( NULL !== $mode && !is_int( $mode ) )
-			throw new InvalidArgumentException( 'Route mode must be an integer or null' );
-		$route	= new Route( $pattern, $method, $mode );
-
-		$controller	= $options['controller'];
-		if( NULL !== $controller && !is_string( $controller ) )
-			throw new InvalidArgumentException( 'Route controller must be a string or null' );
-		if( is_string( $controller ) && '' !== trim( $controller ) )
+		$mode	= self::normalizeMode( $options['mode'] );
+		$route	= new Route( $pattern, self::optionalString( $options['method'], 'Method' ), $mode );
+		$controller	= trim( self::optionalString( $options['controller'], 'Controller' ) ?? '' );
+		if( '' !== $controller )
 			$route->setController( $controller );
-		$action	= $options['action'];
-		if( NULL !== $action && !is_string( $action ) )
-			throw new InvalidArgumentException( 'Route action must be a string or null' );
-		if( is_string( $action ) && '' !== trim( $action ) )
+		$action		= trim( self::optionalString( $options['action'], 'Action' ) ?? '' );
+		if( '' !== $action )
 			$route->setAction( $action );
+
 		$name	= $options['name'];
 		if( NULL !== $name && !is_string( $name ) )
 			throw new InvalidArgumentException( 'Route name must be a string or null' );
@@ -109,37 +105,30 @@ class Factory
 			throw new InvalidArgumentException( 'Route constraints must be an object or array' );
 		$route->setConstraints( $constraints );
 
-		$roles	= $options['roles'];
-		if( is_string( $roles ) ){
+		$roles	= $options['roles'] ?? [];
+		if( is_string( $roles ) )
 			$roles	= preg_split( '/\s*,\s*/', $roles );
-			if( FALSE === $roles )
-				throw new InvalidArgumentException( 'Could not parse route roles' );
-		}
 		if( !is_array( $roles ) )
-			throw new InvalidArgumentException( 'Route roles must be an array or string' );
-		$roles	= array_map( static function( mixed $role ): string {
-			if( !is_string( $role ) )
-				throw new InvalidArgumentException( 'Route role must be a string' );
-			return trim( $role );
-		}, $roles );
+			throw new InvalidArgumentException( 'Roles must be list or comma separated string, '.get_debug_type( $roles ).' given' );
+		$roles	= $roles
+			|> ( static fn( array $roles ): array => array_map( static fn( mixed $role ): string => trim( self::optionalString( $role, 'Role' ) ?? '' ), $roles ) )
+			|> ( static fn( array $roles ): array => array_filter( $roles, static fn( string $role ): bool => '' !== $role ) )
+			|> array_values( ... );
 		$route->setRoles( $roles );
 
-		$meta	= $options['meta'];
-		if( is_object( $meta ) || is_array( $meta ) ){
-			$meta	= self::objectToArray( $meta );
-			if( [] !== $meta )
-				$route->setMeta( $meta );
-		}
-		elseif( NULL !== $meta )
-			throw new InvalidArgumentException( 'Route meta must be an object, array or null' );
+		$meta	= $options['meta'] ?? [];
+		if( !is_object( $meta ) && !is_array( $meta ) )
+			throw new InvalidArgumentException( 'Meta must be map, '.get_debug_type( $meta ).' given' );
+		$meta	= self::objectToArray( $meta );
+		if( [] !== $meta )
+			$route->setMeta( $meta );
 
-		$priority	= $options['priority'];
-		if( is_int( $priority ) )
+		$priority	= self::normalizePriority( $options['priority'] );
+		if( NULL !== $priority )
 			$route->setPriority( $priority );
-		elseif( is_string( $priority ) && '' !== trim( $priority ) )
-			$route->setPriority( Route::getPriorityFromKey( $priority ) );
-		elseif( NULL !== $priority && '' !== $priority )
-			throw new InvalidArgumentException( 'Route priority must be an integer, string or null' );
+		$target	= trim( self::optionalString( $options['target'], 'Target' ) ?? '' );
+		if( '' !== $target )
+			$route->setTarget( $target );
 		return $route;
 	}
 
@@ -164,6 +153,65 @@ class Factory
 	{
 		$this->defaultMode		= $mode;
 		return $this;
+	}
+
+	/**
+	 *	Converts mode given as integer, numeric string or mode key to integer.
+	 *	@param		mixed		$mode
+	 *	@return		int|NULL	NULL if mode is not set or empty
+	 *	@throws		InvalidArgumentException	if mode is of unsupported type
+	 *	@throws		RangeException				if mode key is invalid
+	 */
+	protected static function normalizeMode( mixed $mode ): ?int
+	{
+		if( NULL === $mode || is_int( $mode ) )
+			return $mode;
+		if( !is_string( $mode ) )
+			throw new InvalidArgumentException( 'Mode must be integer or string, '.get_debug_type( $mode ).' given' );
+		$mode	= trim( $mode );
+		if( '' === $mode )
+			return NULL;
+		if( ctype_digit( $mode ) )
+			return (int) $mode;
+		return Route::getModeFromKey( $mode );
+	}
+
+	/**
+	 *	Returns given option value as string or NULL.
+	 *	Integers and floats are converted to string.
+	 *	@param		mixed		$value
+	 *	@param		string		$name		Name of option, for exception message
+	 *	@return		string|NULL
+	 *	@throws		InvalidArgumentException	if value is neither NULL, string nor number
+	 */
+	protected static function optionalString( mixed $value, string $name ): ?string
+	{
+		if( NULL === $value || is_string( $value ) )
+			return $value;
+		if( is_int( $value ) || is_float( $value ) )
+			return (string) $value;
+		throw new InvalidArgumentException( $name.' must be string, '.get_debug_type( $value ).' given' );
+	}
+
+	/**
+	 *	Converts priority given as integer, numeric string or priority key to integer.
+	 *	@param		mixed		$priority
+	 *	@return		int|NULL	NULL if priority is not set or empty
+	 *	@throws		InvalidArgumentException	if priority is of unsupported type
+	 *	@throws		RangeException				if priority key is invalid
+	 */
+	protected static function normalizePriority( mixed $priority ): ?int
+	{
+		if( NULL === $priority || is_int( $priority ) )
+			return $priority;
+		if( !is_string( $priority ) )
+			throw new InvalidArgumentException( 'Priority must be integer or string, '.get_debug_type( $priority ).' given' );
+		$priority	= trim( $priority );
+		if( '' === $priority )
+			return NULL;
+		if( ctype_digit( $priority ) )
+			return (int) $priority;
+		return Route::getPriorityFromKey( $priority );
 	}
 
     /**

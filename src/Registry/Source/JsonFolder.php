@@ -49,6 +49,7 @@ class JsonFolder extends AbstractSource implements SourceInterface
 	 *	@param		Registry		$registry
 	 *	@return		int
 	 */
+	#[\Override]
 	public function load( Registry $registry ): int
 	{
 		if( !file_exists( $this->resource ) )
@@ -69,6 +70,7 @@ class JsonFolder extends AbstractSource implements SourceInterface
 	 *	@param		Registry		$registry
 	 *	@return		int
 	 */
+	#[\Override]
 	public function save( Registry $registry ): int
 	{
 		return 0;

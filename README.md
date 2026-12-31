@@ -7,14 +7,19 @@
 
 PHP router for HTTP requests.  
 
-Branch for PHP 8.5 support.
-The former branch 0.6.x supports PHP 8.3.
+Branch for PHP 8.5 support.     
+The former branch 0.6.x supports PHP 8.3, branch 0.5.x supports PHP 8.1.
+
+## Installation
+```
+composer require ceus-media/router
+```
 
 ## Examples
 ### Simplest: single JSON file
 
-Route map as JSON file:
-```
+Route map as JSON file `routes.json`:
+```json
 [
     {
         "controller": "Controller_Test",
@@ -25,7 +30,7 @@ Route map as JSON file:
     {
         "controller": "Controller_Test",
         "action": "test",
-        "pattern": "\/test\/:a\/(:b)",
+        "pattern": "/test/:a/(:b)",
         "method": "GET"
     }
 ]
@@ -33,30 +38,73 @@ Route map as JSON file:
 As you can see, the router works for CLI and HTTP environments.
 
 Controller class:
-```
+```php
 class Controller_Test
 {
-	public function test( ?string $a = NULL, ?string $b = NULL ): string
+	public function test( string $a, ?string $b = NULL ): string
 	{
-		return 'Called: Controller_Test::test($a, $b)' );
+		return 'Called: Controller_Test::test('.$a.', '.( $b ?? 'NULL' ).')';
 	}
 }
 ```
 
 Router setup:
-```
-use CeusMedia\Router;
+```php
+use CeusMedia\Router\Registry;
+use CeusMedia\Router\Registry\Source\JsonFile;
+use CeusMedia\Router\Router;
 
-$source		= Router\Registry\Source\JsonFile::create()->setResource( 'test.json' );
-$registry	= Router\Registry::create()->addSource( $source );
-$router		= Router\Router::create()->setRegistry( $registry );
+$registry	= Registry::create()->addSource( new JsonFile( 'routes.json' ) );
+$router		= Router::create()->setRegistry( $registry );
+```
+On CLI, the request method is set to `CLI` automatically. For HTTP requests, set it:
+```php
+$router->setMethod( $_SERVER['REQUEST_METHOD'] );
 ```
 
 Resolving a route:
+```php
+use CeusMedia\Router\ResolverException;
+
+try{
+	$route	= $router->resolve( 'test a1 b2' );
+}
+catch( ResolverException $e ){
+	// no route found: show 404 or CLI usage
+}
+
+// or without exception, NULL if not resolvable:
+$route	= $router->resolve( 'test a1 b2', FALSE );
 ```
-$path	= 'test a1 b2';
-$route	= $router->resolve( $path );
+
+Arguments are taken from the path as given, they are **not** URL-decoded.
+For HTTP requests, resolve the encoded path (without query string) and decode the argument values afterward.
+Decoding the path before would break on encoded spaces or slashes within argument values.
+```php
+$path		= (string) parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH );
+$route		= $router->resolve( $path );
+$arguments	= array_map( static fn( ?string $value ): ?string => NULL !== $value ? rawurldecode( $value ) : NULL, $route->getArguments() );
 ```
+
+You could execute the resolved route controller action like this,
+using the argument keys as named parameters:
+```php
+$arguments	??= $route->getArguments();		// decoded arguments for HTTP, see above
+$controller	= $route->getController();
+$result		= new $controller()->{$route->getAction()}( ...$arguments );
+// CLI "test a1 b2": Called: Controller_Test::test(a1, b2)
+```
+
+### Route patterns
+
+- Static parts are matched literally, e.g. `/files/list.json`.
+- Arguments start with a colon, e.g. `/user/:id`.
+- Optional arguments are wrapped in parentheses, e.g. `/user/:id/(:tab)`.
+  They are only allowed at the end of a pattern, so `/a/(:b)/c` is rejected.
+  The same applies to arguments having a default value.
+- A web pattern can end with a catch-all argument, e.g. `/files/:path*`, see below.
+- Web patterns are separated by slashes, an ending slash is optional.
+  CLI patterns are separated by spaces.
 
 ### Named routes and URL generation
 
@@ -106,41 +154,97 @@ For example, `/files/2025/reports/a%20b.pdf` resolves with `path` equal to `2025
 
 Call `$router->analyzeRoutes()` to inspect potential `ambiguous` overlaps and `unreachable` routes shadowed by earlier, higher-priority patterns. The structural analysis is conservative for different regular-expression constraints, so treat its results as review hints rather than a proof of regex-language equivalence.
 
-You could execute the resolved route controller action like this:
-```
-$result	= \CeusMedia\Common\Alg\Obj\MethodFactory::staticCallClassMethod(
-	$route->getController(),
-	$route->getAction(),
-	[],
-	$route->getArguments()
-);
+### Route definition
 
-```
-### Using multiple JSON files in a folder
-```
-$source	= Router\Registry\Source\JsonFolder::create()->setResource( 'routes/' );
-```
-
-#### Using a cache on top
-
-Invalidate cache if routes file has changed:
-```
-$invalidateCache = FALSE;
-if( $invalidateCache ){
-	$memcache = new Memcache();
-	$memcache->connect( 'localhost', 11211 );
-	$memcache->delete( 'CeusMediaRouterCliDemo1' );
+Besides `pattern`, `method`, `controller` and `action`, a route in a JSON file can have:
+```json
+{
+    "pattern": "/admin/users/:id",
+    "method": "GET,PATCH",
+    "controller": "Controller_Admin_User",
+    "action": "edit",
+    "roles": ["admin", "manager"],
+    "meta": {"public": false, "rateLimit": "api"},
+    "priority": "earlier"
 }
 ```
 
-Setup, related to cache invalidation request:
+- `method`: one or more of `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, `CLI`, separated by comma, or `*` for any.
+- `mode`: `controller`, `event` or `forward` (integer values are accepted, too).
+- `target`: target address of a route in mode `forward`.
+- `roles`: list or comma separated string of role keys to limit access to. The router only carries them.
+- `meta`: additional information for consumers, like a REST server. The router only carries it.
+- `priority`: `earliest`, `earlier`, `normal` (default), `later` or `latest`. Routes with earlier priority are tried first.
+
+Routes can be defined in code, too:
+```php
+use CeusMedia\Router\Route;
+use CeusMedia\Router\Route\Factory as RouteFactory;
+
+$route	= new Route( '/user/:id', 'GET', Route::MODE_CONTROLLER )
+	->setController( 'Controller_User' )
+	->setAction( 'view' )
+	->setMeta( ['public' => TRUE] );
+$router->addRoute( $route );
+
+// or using the factory, accepting the same options as JSON route files:
+$route	= new RouteFactory()->create( '/old/path', ['mode' => 'forward', 'target' => '/new/path'] );
+$router->addRoute( $route );
+
+$router->resolve( '/user/1' )->getMeta( 'public' );		// TRUE
 ```
-$sourceMemcache	= new Router\Registry\Source\Memcache( 'localhost:11211:CeusMediaRouterCliDemo1' );
-$sourceMemcache->setOption( Router\Registry\SourceInterface::OPTION_AUTOSAVE, TRUE );
-$sourceMemcache->setOption( Router\Registry\SourceInterface::OPTION_AUTOLOAD, !$invalidateCache );
 
-...
+### Using multiple JSON files in a folder
+```php
+use CeusMedia\Router\Registry;
+use CeusMedia\Router\Registry\Source\JsonFolder;
 
-$registry->addSource( $sourceMemcache );
-$registry->addSource( $sourceJsonFile );
+$registry	= Registry::create()->addSource( new JsonFolder( 'routes/' ) );
+```
+
+### Using a cache on top
+
+Several sources of a registry are understood as a cascade of representations of the same routes,
+ordered from fast to slow, like: Memcache → collected JSON file → folder of JSON files.
+
+- Routes are loaded from the first source able to deliver them. Later sources are not loaded.
+- A source without data (empty cache, missing file or folder) passes on to the next source.
+- Sources without option `OPTION_AUTOLOAD` are skipped on loading.
+- Having loaded routes, all sources before having option `OPTION_AUTOSAVE` are filled with them.
+- Adding or removing a route saves to all sources having option `OPTION_AUTOSAVE`.
+
+Since a cache does not notice changes of later sources, refresh it, if routes files have changed:
+disabling autoload on the caches makes the registry load the folder and fill the caches again.
+```php
+use CeusMedia\Router\Registry;
+use CeusMedia\Router\Registry\Source\JsonFile;
+use CeusMedia\Router\Registry\Source\JsonFolder;
+use CeusMedia\Router\Registry\Source\Memcache;
+use CeusMedia\Router\Registry\Source\SourceInterface;
+
+$refresh	= FALSE;		// e.g. after deployment of changed routes files
+
+$cacheOptions	= [
+	SourceInterface::OPTION_AUTOLOAD	=> !$refresh,
+	SourceInterface::OPTION_AUTOSAVE	=> TRUE,
+];
+
+$registry	= Registry::create()
+	->addSource( new Memcache( 'localhost:11211:MyAppRoutes', $cacheOptions ) )		// needs ext-memcache
+	->addSource( new JsonFile( 'routes.collected.json', $cacheOptions ) )
+	->addSource( new JsonFolder( 'routes/' ) );
+```
+
+### Adding or removing several routes
+
+Each added or removed route is saved to all sources having option `OPTION_AUTOSAVE`.
+To save only once, use batch mode:
+```php
+$registry->batch( function( Registry $registry ) use ( $routes ){
+	foreach( $routes as $route )
+		$registry->add( $route );
+} );
+
+// or:
+$router->addRoutes( $routes );
 ```

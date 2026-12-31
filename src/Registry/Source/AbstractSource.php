@@ -45,13 +45,10 @@ use RuntimeException;
  */
 abstract class AbstractSource implements SourceInterface
 {
-	/** @var	array		$instances		List of ... */
-	protected static array $instances		= [];
-
-	/** @var	array		$options		Map of ... */
+	/** @var	array		$options		Map of option values by option keys, see SourceInterface::OPTION_* */
 	protected array $options				= [];
 
-	/** @var	string		$resource		... */
+	/** @var	string		$resource		Resource of source, like file path, folder path or cache server address */
 	protected string $resource				= '';
 
 	/**
@@ -79,6 +76,7 @@ abstract class AbstractSource implements SourceInterface
 	 *	@throws		RuntimeException				if create is called on abstract class
 	 *	@throws		InvalidArgumentException		if an option key is not of integer
 	 */
+	#[\Override]
 	public static function create( ?string $resource = NULL, array $options = [] ): SourceInterface
 	{
 		$class	= get_called_class();
@@ -91,6 +89,7 @@ abstract class AbstractSource implements SourceInterface
 	 *	@param		int			$key
 	 *	@return		mixed|NULL
 	 */
+	#[\Override]
 	public function getOption( int $key ): mixed
 	{
 		if( array_key_exists( $key, $this->options ) )
@@ -109,6 +108,7 @@ abstract class AbstractSource implements SourceInterface
 	/**
 	 *	@return		string|NULL
 	 */
+	#[\Override]
 	public function getResource(): ?string
 	{
 		return $this->resource;
@@ -131,6 +131,7 @@ abstract class AbstractSource implements SourceInterface
 	 *	@param		mixed|NULL		$value
 	 *	@return		$this
 	 */
+	#[\Override]
 	public function setOption( int $key, mixed $value = NULL ): self
 	{
 		if( $value === NULL && array_key_exists( $key, $this->options ) )
@@ -144,6 +145,7 @@ abstract class AbstractSource implements SourceInterface
 	 *	@param		string		$resource
 	 *	@return		AbstractSource
 	 */
+	#[\Override]
 	public function setResource( string $resource ): AbstractSource
 	{
 		$this->resource	= $resource;

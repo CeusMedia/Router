@@ -1,6 +1,6 @@
 {
   "name": "ceus-media/router",
-  "description": "PHP router for HTTP requests.",
+  "description": "Router for web and CLI requests, resolving request paths into routes from JSON files, folders, memory or Memcache.",
   "license": [
     "GPL-3.0-or-later"
   ],
@@ -24,9 +24,9 @@
   "require-dev": {
     "ceus-media/doc-creator": "1.1.* | 1.1.x-dev",
     "ceus-media/markdown": "0.3.* | 0.3.x-dev",
-    "phpunit/phpunit": "13.*",
-    "phpstan/phpstan": "2.*",
-    "phpstan/phpstan-strict-rules": "2.*",
+    "phpunit/phpunit": "^13.4",
+    "phpstan/phpstan": "^2.1",
+    "phpstan/phpstan-strict-rules": "^2.0",
     "php-parallel-lint/php-parallel-lint": "1.*"
   },
   "suggest": {
@@ -34,7 +34,11 @@
   },
   "autoload": {
     "psr-4": {
-      "CeusMedia\\Router\\": ["src/"],
+      "CeusMedia\\Router\\": ["src/"]
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
       "CeusMedia\\RouterTest\\": ["test/"]
     }
   },
@@ -44,47 +48,41 @@
       "@dev:phpstan",
       "@dev:phpunit"
     ],
-    "dev:install": "composer install --quiet",
-    "dev:update": "composer update --quiet",
+    "dev:install-quiet": "@composer install --quiet",
+    "dev:update-quiet": "@composer update --quiet",
     "dev:phpstan": [
-      "@dev:install",
-      "XDEBUG_MODE=off vendor/bin/phpstan analyze --configuration=util/phpstan.neon --memory-limit=1G --verbose"
+      "@dev:install-quiet",
+      "@putenv XDEBUG_MODE=off",
+      "@php vendor/bin/phpstan analyze --configuration=util/phpstan.neon --memory-limit=1G --verbose"
     ],
     "dev:phpstan-clear": [
-      "@dev:install",
-      "XDEBUG_MODE=off vendor/bin/phpstan clear-result-cache --configuration=util/phpstan.neon --verbose"
+      "@dev:install-quiet",
+      "@putenv XDEBUG_MODE=off",
+      "@php vendor/bin/phpstan clear-result-cache --configuration=util/phpstan.neon --verbose"
     ],
     "dev:phpstan-save": [
-      "@dev:install",
-      "XDEBUG_MODE=off vendor/bin/phpstan analyse --configuration=util/phpstan.neon --generate-baseline util/phpstan-baseline.neon --verbose"
+      "@dev:install-quiet",
+      "@putenv XDEBUG_MODE=off",
+      "@php vendor/bin/phpstan analyse --configuration=util/phpstan.neon --generate-baseline util/phpstan-baseline.neon --verbose"
     ],
     "dev:phpunit": [
-      "@dev:install",
-      "XDEBUG_MODE=coverage php vendor/bin/phpunit --configuration util/phpunit13.xml --testsuite units"
-    ],
-    "dev:rector": [
-      "@dev:install",
-      "vendor/bin/rector process --config=util/rector.php --dry-run"
-    ],
-    "dev:rector-fix": [
-      "@dev:install",
-      "vendor/bin/rector process --config=util/rector.php"
+      "@dev:install-quiet",
+      "@putenv XDEBUG_MODE=coverage",
+      "@php vendor/bin/phpunit --configuration util/phpunit.xml --testsuite units"
     ],
     "dev:test-syntax": [
-      "@dev:install",
-      "vendor/bin/parallel-lint . -j 10 --colors --exclude vendor"
+      "@dev:install-quiet",
+      "@php vendor/bin/parallel-lint . -j 10 --colors --exclude vendor"
     ]
   },
   "scripts-descriptions": {
     "dev:all": "Install, test syntax, run PHPStan and PHPUnit",
-    "dev:install": "Installs project dependencies for Development stage",
-    "dev:update": "Updates project dependencies for Development stage",
+    "dev:install-quiet": "Installs project dependencies for Development stage",
+    "dev:update-quiet": "Updates project dependencies for Development stage",
     "dev:phpstan": "Validate codebase with PHPStan",
     "dev:phpstan-clear": "Clear PHPStan cache",
     "dev:phpstan-save": "Store current results in ignore list",
     "dev:phpunit": "Run unit tests",
-    "dev:rector": "Shows suggestions of configured Rector rules",
-    "dev:rector-fix": "Apply currently configured Rector rules to codebase",
     "dev:test-syntax": "Validate code base syntax using PHP linter"
   }
 }

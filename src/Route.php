@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- *	...
+ *	Route definition, mapping a request pattern to a controller action, an event or a forward target.
  *
  *	Copyright (c) 2016-2026 Christian Würker (ceusmedia.de)
  *
@@ -34,7 +34,9 @@ use InvalidArgumentException;
 use RangeException;
 
 /**
- *	...
+ *	Route definition, mapping a request pattern to a controller action, an event or a forward target.
+ *	A pattern consists of static parts and arguments (:name), which can be optional ((:name)).
+ *	Web patterns are separated by slashes, CLI patterns by spaces.
  *
  *	@category		Library
  *	@package		CeusMedia_Router
@@ -45,43 +47,43 @@ use RangeException;
  */
 class Route
 {
-	const MODE_UNKNOWN			= 0;
-	const MODE_CONTROLLER		= 1;
-	const MODE_EVENT			= 2;
-	const MODE_FORWARD			= 3;
+	const int MODE_UNKNOWN			= 0;
+	const int MODE_CONTROLLER		= 1;
+	const int MODE_EVENT			= 2;
+	const int MODE_FORWARD			= 3;
 
-	const MODE_KEY_UNKNOWN		= 'unknown';
-	const MODE_KEY_CONTROLLER	= 'controller';
-	const MODE_KEY_EVENT		= 'event';
-	const MODE_KEY_FORWARD		= 'forward';
+	const string MODE_KEY_UNKNOWN		= 'unknown';
+	const string MODE_KEY_CONTROLLER	= 'controller';
+	const string MODE_KEY_EVENT		= 'event';
+	const string MODE_KEY_FORWARD		= 'forward';
 
-	const MODES_BY_KEYS			= [
+	const array MODES_BY_KEYS			= [
 		self::MODE_KEY_UNKNOWN		=> self::MODE_UNKNOWN,
 		self::MODE_KEY_CONTROLLER	=> self::MODE_CONTROLLER,
 		self::MODE_KEY_EVENT		=> self::MODE_EVENT,
 		self::MODE_KEY_FORWARD		=> self::MODE_FORWARD,
 	];
 
-	const MODE_KEYS				= [
+	const array MODE_KEYS				= [
 		self::MODE_UNKNOWN		=> self::MODE_KEY_UNKNOWN,
 		self::MODE_CONTROLLER	=> self::MODE_KEY_CONTROLLER,
 		self::MODE_EVENT		=> self::MODE_KEY_EVENT,
 		self::MODE_FORWARD		=> self::MODE_KEY_FORWARD,
 	];
 
-	const PRIORITY_EARLIEST		= 1;
-	const PRIORITY_EARLIER		= 2;
-	const PRIORITY_NORMAL		= 3;
-	const PRIORITY_LATER		= 4;
-	const PRIORITY_LATEST		= 5;
+	const int PRIORITY_EARLIEST		= 1;
+	const int PRIORITY_EARLIER		= 2;
+	const int PRIORITY_NORMAL		= 3;
+	const int PRIORITY_LATER		= 4;
+	const int PRIORITY_LATEST		= 5;
 
-	const PRIORITY_KEY_EARLIEST		= 'earliest';
-	const PRIORITY_KEY_EARLIER		= 'earlier';
-	const PRIORITY_KEY_NORMAL		= 'normal';
-	const PRIORITY_KEY_LATER		= 'later';
-	const PRIORITY_KEY_LATEST		= 'latest';
+	const string PRIORITY_KEY_EARLIEST		= 'earliest';
+	const string PRIORITY_KEY_EARLIER		= 'earlier';
+	const string PRIORITY_KEY_NORMAL		= 'normal';
+	const string PRIORITY_KEY_LATER		= 'later';
+	const string PRIORITY_KEY_LATEST		= 'latest';
 
-	const PRIORITIES_BY_KEYS			= [
+	const array PRIORITIES_BY_KEYS			= [
 		self::PRIORITY_KEY_EARLIEST		=> self::PRIORITY_EARLIEST,
 		self::PRIORITY_KEY_EARLIER		=> self::PRIORITY_EARLIER,
 		self::PRIORITY_KEY_NORMAL		=> self::PRIORITY_NORMAL,
@@ -89,7 +91,7 @@ class Route
 		self::PRIORITY_KEY_LATEST		=> self::PRIORITY_LATEST,
 	];
 
-	const PRIORITY_KEYS			= [
+	const array PRIORITY_KEYS			= [
 		self::PRIORITY_EARLIEST		=> self::PRIORITY_KEY_EARLIEST,
 		self::PRIORITY_EARLIER		=> self::PRIORITY_KEY_EARLIER,
 		self::PRIORITY_NORMAL		=> self::PRIORITY_KEY_NORMAL,
@@ -103,7 +105,7 @@ class Route
 	/** @var	integer				$mode				Mode of route: 1:controller, 2:event: 3: forward */
 	protected int $mode				= self::MODE_UNKNOWN;
 
-	/** @var	string				$pattern			... */
+	/** @var	string				$pattern			Request pattern, e.g. /user/:id/(:tab) or "user show :id" for CLI */
 	protected string $pattern		= '';
 
 	/** @var	string|NULL			$name				Optional route name for reverse routing */
@@ -115,7 +117,7 @@ class Route
 	/** @var	string				$action				Action if controller attached to route */
 	protected string $action		= '';
 
-	/** @var	array<string,string|NULL>	$arguments		Map of route argument values */
+	/** @var	array<string,string|NULL>	$arguments	Map of argument values by argument keys, NULL for unset optional arguments */
 	protected array $arguments		= [];
 
 	/** @var	array<string,string|int|float|NULL>	$defaults	Default values for optional route arguments */
@@ -130,7 +132,7 @@ class Route
 	/** @var	array<string,mixed>	$meta				Additional information for consumers, e.g. ['public' => TRUE, 'rateLimit' => 'auth'] */
 	protected array $meta			= [];
 
-	/** @var	?Route				$origin				... */
+	/** @var	?Route				$origin				Route this route has been derived from, if any */
 	protected ?Route $origin		= NULL;
 
 	/** @var	int					$priority			Resolver priority: 1:earliest, 2:earlier, 3:normal, 4:later, 5:latest */
@@ -146,10 +148,12 @@ class Route
 		'HEAD',
 		'POST',
 		'PUT',
+		'PATCH',
 		'DELETE',
 		'OPTIONS',
 	];
 
+	#[\NoDiscard]
 	public static function getModeFromKey( string $mode, bool $strict = TRUE ): int
 	{
 		$mode	= strtolower( $mode );
@@ -160,6 +164,7 @@ class Route
 		return self::MODE_UNKNOWN;
 	}
 
+	#[\NoDiscard]
 	public static function getModeKey( int $mode, bool $strict = TRUE ): string
 	{
 		if( array_key_exists( $mode, self::MODE_KEYS) )
@@ -169,10 +174,12 @@ class Route
 		return self::MODE_KEY_UNKNOWN;
 	}
 
+	#[\NoDiscard]
 	public static function getPriorityFromKey( string $priority ): int
 	{
-		if( array_key_exists( strtolower( $priority ), self::PRIORITIES_BY_KEYS ) )
-			return self::PRIORITIES_BY_KEYS[$priority];
+		$key	= strtolower( trim( $priority ) );
+		if( array_key_exists( $key, self::PRIORITIES_BY_KEYS ) )
+			return self::PRIORITIES_BY_KEYS[$key];
 		throw new RangeException( 'Invalid priority key: '.$priority );
 	}
 
@@ -181,6 +188,7 @@ class Route
 	 *	@return		string
 	 *	@throws		RangeException		if priority is not supported (= within [1-5])
 	 */
+	#[\NoDiscard]
 	public static function getPriorityKey( int $priority ): string
 	{
 		if( array_key_exists( $priority, self::PRIORITY_KEYS ) )
@@ -188,6 +196,16 @@ class Route
 		throw new RangeException( 'Invalid priority: '.$priority );
 	}
 
+	/**
+	 *	Constructor.
+	 *	@access		public
+	 *	@param		string			$pattern		Request pattern
+	 *	@param		string|NULL		$method			Request method(s), default: GET
+	 *	@param		int|NULL		$mode			Mode as one of Route::MODE_*, default: MODE_UNKNOWN
+	 *	@throws		DomainException				if given method is not supported
+	 *	@throws		RangeException				if given mode is invalid
+	 *	@throws		InvalidArgumentException	if pattern contains whitespace (non-CLI only)
+	 */
 	public function __construct( string $pattern, ?string $method = NULL, ?int $mode = NULL )
 	{
 		if( !is_null( $method ) )
@@ -203,6 +221,8 @@ class Route
 	}
 
 	/**
+	 *	Returns map of argument values, set by resolver from request path.
+	 *	@access		public
 	 *	@return		array<string,string|NULL>
 	 */
 	public function getArguments(): array
@@ -223,9 +243,17 @@ class Route
 		return $this->constraints;
 	}
 
+	/**
+	 *	Returns ID of route, built from method(s) and pattern.
+	 *	The order of methods does not matter, so GET,POST and POST,GET result in the same ID.
+	 *	@access		public
+	 *	@return		string
+	 */
 	public function getId(): string
 	{
-		return md5( $this->method.'::'.$this->pattern );
+		$methods	= explode( ',', $this->method );
+		sort( $methods );
+		return md5( join( ',', $methods ).'::'.$this->pattern );
 	}
 
 	public function getMethod(): string
@@ -312,10 +340,11 @@ class Route
 	}
 
 	/**
-	 *	...
+	 *	Sets name of controller method to call.
 	 *	@access		public
 	 *	@param		string		$action			Name of method to call on controller class
 	 *	@return		Route
+	 *	@throws		InvalidArgumentException	if action is not a valid method name
 	 */
 	public function setAction( string $action ): self
 	{
@@ -326,9 +355,9 @@ class Route
 	}
 
 	/**
-	 *	...
+	 *	Sets map of argument values, usually set by resolver from request path.
 	 *	@access		public
-	 *	@param		array<string,string|NULL>	$arguments	Map of route arguments
+	 *	@param		array<string,string|NULL>	$arguments		Map of argument values by argument keys
 	 *	@return		Route
 	 */
 	public function setArguments( array $arguments ): self
@@ -376,10 +405,11 @@ class Route
 	}
 
 	/**
-	 *	...
+	 *	Sets controller class to call.
 	 *	@access		public
-	 *	@param		string		$controller		...
+	 *	@param		string		$controller		Class name of controller, may be namespaced
 	 *	@return		Route
+	 *	@throws		InvalidArgumentException	if controller is not a valid class name
 	 */
 	public function setController( string $controller ): self
 	{
@@ -390,9 +420,9 @@ class Route
 	}
 
 	/**
-	 *	...
+	 *	Sets request method(s), separated by comma or pipe, or * for any method.
 	 *	@access		public
-	 *	@param		string		$method			...
+	 *	@param		string		$method			Method(s), e.g. GET or GET,POST or CLI or *
 	 *	@return		Route
 	 *	@throws		DomainException			if given method is invalid or not supported
 	 */
@@ -431,21 +461,21 @@ class Route
 	}
 
 	/**
-	 *	...
+	 *	Sets mode of route.
 	 *	@access		public
-	 *	@param		int			$mode			Mode as constant value (int)
+	 *	@param		int			$mode			Mode as one of Route::MODE_*
 	 *	@return		Route
-	 *	@throws		DomainException			if given mode value is no a valid constant value (int)
+	 *	@throws		RangeException			if given mode value is not a valid constant value
 	 */
 	public function setMode( int $mode ): self
 	{
-		self::getModeKey( $mode );
+		(void) self::getModeKey( $mode );												//  validate only
 		$this->mode	= $mode;
 		return $this;
 	}
 
 	/**
-	 *	...
+	 *	Sets route this route has been derived from.
 	 *	@access		public
 	 *	@param		Route		$origin
 	 *	@return		Route
@@ -457,35 +487,40 @@ class Route
 	}
 
 	/**
-	 *	...
+	 *	Sets request pattern.
+	 *	Optional arguments are only allowed at the end of the pattern,
+	 *	so an optional argument can only be followed by other optional arguments (or an ending slash).
 	 *	@access		public
-	 *	@param		string		$pattern
+	 *	@param		string		$pattern		Request pattern, e.g. /user/:id/(:tab)
 	 *	@return		Route
+	 *	@throws		InvalidArgumentException	if pattern contains whitespace (non-CLI only)
+	 *	@throws		InvalidArgumentException	if an optional argument is followed by a static part or mandatory argument
 	 */
 	public function setPattern( string $pattern ): self
 	{
 		if( $this->method !== 'CLI' && preg_match( '/\s/', $pattern ) > 0 )
 			throw new InvalidArgumentException( 'Route pattern must not contain whitespace ('.$pattern.')' );
+		self::checkOptionalArgumentsAtEnd( $pattern, 'CLI' === $this->method );
 		$this->pattern		= $pattern;
 		return $this;
 	}
 
 	/**
-	 *	...
+	 *	Sets resolver priority.
 	 *	@access		public
-	 *	@param		int			$priority
+	 *	@param		int			$priority		Priority as one of Route::PRIORITY_*
 	 *	@return		Route
 	 *	@throws		RangeException		if priority is not supported (= within [1-5])
 	 */
 	public function setPriority( int $priority ): self
 	{
-		self::getPriorityKey( $priority );
+		(void) self::getPriorityKey( $priority );										//  validate only
 		$this->priority		= $priority;
 		return $this;
 	}
 
 	/**
-	 *	...
+	 *	Sets list of role keys to limit route access to, empty for no limits.
 	 *	@access		public
 	 *	@param		array<array-key,string>	$roles
 	 *	@return		Route
@@ -517,6 +552,37 @@ class Route
 	{
 		$this->target	= $target;
 		return $this;
+	}
+
+	/**
+	 *	Checks that optional arguments are only followed by optional arguments.
+	 *	An ending slash after an optional argument is allowed for web patterns.
+	 *	@access		protected
+	 *	@static
+	 *	@param		string		$pattern		Request pattern
+	 *	@param		bool		$isCli			Flag: pattern is CLI pattern, separated by whitespace
+	 *	@return		void
+	 *	@throws		InvalidArgumentException	if an optional argument is followed by a static part or mandatory argument
+	 */
+	protected static function checkOptionalArgumentsAtEnd( string $pattern, bool $isCli ): void
+	{
+		$parts		= $isCli ? preg_split( '/\s+/', trim( $pattern ) ) : explode( '/', $pattern );
+		$parts		= FALSE === $parts ? [] : $parts;
+		$lastIndex	= count( $parts ) - 1;
+		$hasOptional	= FALSE;
+		foreach( $parts as $index => $part ){
+			if( 1 === preg_match( '/^\(:.+\)$/', $part ) ){
+				$hasOptional	= TRUE;
+				continue;
+			}
+			if( !$hasOptional || ( '' === $part && $index === $lastIndex ) )
+				continue;
+			throw new InvalidArgumentException( sprintf(
+				'Optional arguments are only allowed at the end of route pattern, but "%s" follows in: %s',
+				$part,
+				$pattern
+			) );
+		}
 	}
 
 	/**

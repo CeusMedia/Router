@@ -10,12 +10,14 @@ use CeusMedia\Router\Registry;
 use CeusMedia\Router\Router;
 use CeusMedia\Router\ResolverException;
 use CeusMedia\Router\Registry\Source\JsonFile as JsonFileRegistry;
+use CeusMedia\Router\Registry\Source\SourceInterface;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use InvalidArgumentException;
 use OutOfRangeException;
 
-/**
- *	@coversDefaultClass	\CeusMedia\Router\Router
- */
+#[CoversClass(\CeusMedia\Router\Router::class)]
+#[CoversClass(\CeusMedia\Router\Resolver::class)]
 class RouterTest extends TestCase
 {
 	protected function setUp(): void
@@ -27,8 +29,6 @@ class RouterTest extends TestCase
 	}
 
 	/**
-	 * @covers    ::resolve
-	 * @covers    \CeusMedia\Router\Resolver::resolve
 	 * @throws ResolverException
 	 */
 	public function testResolve(): void
@@ -66,10 +66,6 @@ class RouterTest extends TestCase
 		self::assertEquals( NULL, $actual );
 	}
 
-	/**
-	 *	@covers	::resolve
-	 *	@covers	\CeusMedia\Router\Resolver::resolve
-	 */
 	public function testResolveException(): void
 	{
 		self::expectException( ResolverException::class );
@@ -89,13 +85,66 @@ class RouterTest extends TestCase
 		$router->resolve( '/test/a1/b2/c3' );
 	}
 
+	public function testAddRoutes(): void
+	{
+		$tempFile	= sys_get_temp_dir().'/RouterTest_'.uniqid().'.json';
+		try{
+			$source	= new JsonFileRegistry( $tempFile, [SourceInterface::OPTION_AUTOSAVE => TRUE] );
+			$router	= new Router();
+			$router->getRegistry()->addSource( $source );
+			$router->addRoutes( [new Route( '/a', 'GET' ), new Route( '/b', 'GET' )] );
+			self::assertCount( 2, $router->getRoutes() );
+
+			$reloaded	= new Router();
+			$reloaded->getRegistry()->addSource( new JsonFileRegistry( $tempFile ) );
+			self::assertEquals( $router->getRoutes(), $reloaded->getRoutes() );
+		}
+		finally{
+			@unlink( $tempFile );
+		}
+	}
+
+	/**
+	 *	Regression: the collected routes file got routes of the folder, too,
+	 *	so the next run loaded them twice and failed on duplicate routes.
+	 */
+	#[IgnoreDeprecations]
+	public function testLoadRoutesFromJsonFileWithFolder(): void
+	{
+		$this->expectLoadRoutesFromJsonFileDeprecation();
+		$folder		= sys_get_temp_dir().'/RouterTest_'.uniqid();
+		$file		= $folder.'.collected.json';
+		mkdir( $folder );
+		try{
+			file_put_contents( $folder.'/a.json', '[{"pattern": "/a", "method": "GET"}]' );
+			file_put_contents( $folder.'/b.json', '[{"pattern": "/b", "method": "GET"}]' );
+
+			$router	= new Router();
+			$router->loadRoutesFromJsonFile( $file, $folder );
+			self::assertCount( 2, $router->getRoutes() );
+			self::assertFileExists( $file, 'routes of folder are collected in file' );
+			$router->addRoute( new Route( '/c', 'GET' ) );
+
+			$reloaded	= new Router();
+			$reloaded->loadRoutesFromJsonFile( $file, $folder );
+			self::assertEquals( $router->getRoutes(), $reloaded->getRoutes() );
+		}
+		finally{
+			@unlink( $file );
+			@unlink( $folder.'/a.json' );
+			@unlink( $folder.'/b.json' );
+			@rmdir( $folder );
+		}
+	}
+
 	/**
 	 *	Regression: loading routes rewrote the JSON file (autosave on every added route),
 	 *	losing roles and meta.
-	 *	@covers	::loadRoutesFromJsonFile
 	 */
+	#[IgnoreDeprecations]
 	public function testLoadRoutesFromJsonFile(): void
 	{
+		$this->expectLoadRoutesFromJsonFileDeprecation();
 		$tempFile	= (string) tempnam( sys_get_temp_dir(), 'RouterTest' );
 		try{
 			copy( __DIR__.'/JsonFileTest.meta.routes.json', $tempFile );
@@ -124,9 +173,6 @@ class RouterTest extends TestCase
 		}
 	}
 
-	/**
-	 *	@covers	::create
-	 */
 	public function testCreate(): void
 	{
 		$instance	= Router::create();
@@ -134,9 +180,6 @@ class RouterTest extends TestCase
 		self::assertEquals( Registry::class, get_class( $instance->getRegistry() ) );
 	}
 
-	/**
-	 *	@covers	::addRoute
-	 */
 	public function testAddRoute(): void
 	{
 		$route		= new Route( '/test', 'head' );
@@ -145,9 +188,6 @@ class RouterTest extends TestCase
 		self::assertEquals( [$route], array_values( $instance->getRoutes() ) );
 	}
 
-	/**
-	 *	@covers	::generate
-	 */
 	public function testGenerate(): void
 	{
 		$router	= new Router();
@@ -162,9 +202,6 @@ class RouterTest extends TestCase
 		self::assertSame( '/about', $router->generate( 'about' ) );
 	}
 
-	/**
-	 *	@covers	::generate
-	 */
 	public function testGenerateWithDefaultsConstraintsAndCatchAll(): void
 	{
 		$router	= new Router();
@@ -189,9 +226,6 @@ class RouterTest extends TestCase
 		$router->generate( 'user.show', ['id' => 'abc'] );
 	}
 
-	/**
-	 *	@covers	::generate
-	 */
 	public function testGenerateRejectsInvalidParameters(): void
 	{
 		$router	= new Router();
@@ -213,5 +247,10 @@ class RouterTest extends TestCase
 
 		$this->expectException( InvalidArgumentException::class );
 		$router->generate( 'user.show', ['id' => 42, 'extra' => 'value'] );
+	}
+
+	protected function expectLoadRoutesFromJsonFileDeprecation(): void
+	{
+		$this->expectUserDeprecationMessageMatches( '/loadRoutesFromJsonFile\(\) is deprecated/' );
 	}
 }

@@ -7,10 +7,9 @@ use CeusMedia\Router\Route;
 use CeusMedia\Router\Registry;
 use CeusMedia\Router\Registry\Source\Memory as MemorySource;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
 
-/**
- *	@coversDefaultClass	\CeusMedia\Router\Registry\Source\Memory
- */
+#[CoversClass(\CeusMedia\Router\Registry\Source\Memory::class)]
 class MemoryTest extends TestCase
 {
 	protected MemorySource $backend;
@@ -29,34 +28,22 @@ class MemoryTest extends TestCase
 	{
 	}
 
-	/**
-	 *	@covers	::getOption
-	 */
 	public function testGetOption(): void
 	{
 		self::assertEquals( TRUE, $this->backend->getOption( 1 ) );
 	}
 
-	/**
-	 *	@covers	::getOptions
-	 */
 	public function testGetOptions(): void
 	{
 		self::assertEquals( [1 => TRUE], $this->backend->getOptions() );
 	}
 
-	/**
-	 *	@covers	::setOption
-	 */
 	public function testSetOption(): void
 	{
 		self::assertEquals( $this->backend, $this->backend->setOption( 1, FALSE ) );
 		self::assertFalse( $this->backend->getOption( 1 ) );
 	}
 
-	/**
-	 *	@covers	::load
-	 */
 	public function testLoad(): void
 	{
 		$route	= new Route('a' );
@@ -69,9 +56,6 @@ class MemoryTest extends TestCase
 		self::assertEquals( [$key => $route], $this->registry->index() );
 	}
 
-	/**
-	 *	@covers	::save
-	 */
 	public function testSave(): void
 	{
 		$route	= new Route('a' );
@@ -80,5 +64,13 @@ class MemoryTest extends TestCase
 		self::assertEquals( [], $this->backend->routes );
 		self::assertEquals( 1, $this->backend->save( $this->registry ) );
 		self::assertEquals( [$route], array_values( $this->backend->routes ) );
+	}
+
+	/**
+	 *	Empty memory has no data, so a source cascade continues with next source.
+	 */
+	public function testLoadWithoutRoutes(): void
+	{
+		self::assertSame( -1, $this->backend->load( $this->registry ) );
 	}
 }

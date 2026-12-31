@@ -7,10 +7,9 @@ use PHPUnit\Framework\TestCase;
 use CeusMedia\Router\Registry;
 use CeusMedia\Router\Registry\Source\JsonFile as JsonFileSource;
 use CeusMedia\Router\Route;
+use PHPUnit\Framework\Attributes\CoversClass;
 
-/**
- *	@coversDefaultClass	\CeusMedia\Router\Registry\Source\JsonFile
- */
+#[CoversClass(\CeusMedia\Router\Registry\Source\JsonFile::class)]
 class JsonFileTest extends TestCase
 {
 	protected string $jsonFile;
@@ -61,6 +60,83 @@ class JsonFileTest extends TestCase
 	}
 
 	/**
+	 *	Regression: integer mode or priority raised a TypeError, priority keys had to be lower case,
+	 *	and the target of forward routes was not loaded.
+	 */
+	public function testLoadModeAndPriorityOfDifferentTypesAndTarget(): void
+	{
+		$registry	= new Registry();
+		$instance	= new JsonFileSource( __DIR__.'/../../JsonFileTest.types.routes.json' );
+		self::assertEquals( 4, $instance->load( $registry ) );
+
+		$routes	= [];
+		foreach( $registry->index() as $route )
+			$routes[$route->getPattern()]	= $route;
+
+		self::assertSame( Route::MODE_CONTROLLER, $routes['/int']->getMode() );
+		self::assertSame( Route::PRIORITY_EARLIER, $routes['/int']->getPriority() );
+		self::assertSame( Route::MODE_EVENT, $routes['/numeric']->getMode() );
+		self::assertSame( Route::PRIORITY_LATER, $routes['/numeric']->getPriority() );
+		self::assertSame( Route::PRIORITY_LATEST, $routes['/key']->getPriority() );
+		self::assertSame( Route::MODE_FORWARD, $routes['/old']->getMode() );
+		self::assertSame( '/new', $routes['/old']->getTarget() );
+	}
+
+	public function testLoadExceptionOnInvalidRouteSet(): void
+	{
+		$tempFile	= (string) tempnam( sys_get_temp_dir(), 'RouterTest' );
+		try{
+			file_put_contents( $tempFile, '["/not/an/object"]' );
+			self::expectException( \UnexpectedValueException::class );
+			new JsonFileSource( $tempFile )->load( new Registry() );
+		}
+		finally{
+			@unlink( $tempFile );
+		}
+	}
+
+	public function testLoadExceptionOnPatternNotString(): void
+	{
+		$tempFile	= (string) tempnam( sys_get_temp_dir(), 'RouterTest' );
+		try{
+			file_put_contents( $tempFile, '[{"pattern": 1}]' );
+			self::expectException( \OutOfRangeException::class );
+			new JsonFileSource( $tempFile )->load( new Registry() );
+		}
+		finally{
+			@unlink( $tempFile );
+		}
+	}
+
+	/**
+	 *	Regression: saving dropped the target of forward routes.
+	 */
+	public function testSaveTarget(): void
+	{
+		$tempFile	= (string) tempnam( sys_get_temp_dir(), 'RouterTest' );
+		try{
+			$registry	= new Registry();
+			$registry->add( new Route( '/old', 'GET', Route::MODE_FORWARD )->setTarget( '/new' ) );
+			$registry->add( new Route( '/plain', 'GET' ) );
+			new JsonFileSource( $tempFile )->save( $registry );
+
+			$data	= json_decode( (string) file_get_contents( $tempFile ), TRUE );
+			self::assertIsArray( $data );
+			self::assertIsArray( $data[0] );
+			self::assertIsArray( $data[1] );
+			self::assertSame( '/new', $data[0]['target'] ?? NULL );
+			self::assertArrayNotHasKey( 'target', $data[1], 'empty target is not written' );
+
+			$reloaded	= new Registry();
+			new JsonFileSource( $tempFile )->load( $reloaded );
+			self::assertEquals( $registry->index(), $reloaded->index() );
+		}
+		finally{
+			@unlink( $tempFile );
+		}
+	}
+
+	/**
 	 *	Regression: saving dropped roles and meta and wrote mode "unknown".
 	 */
 	public function testSave(): void
@@ -68,12 +144,12 @@ class JsonFileTest extends TestCase
 		$tempFile	= (string) tempnam( sys_get_temp_dir(), 'RouterTest' );
 		try{
 			$registry	= new Registry();
-			( new JsonFileSource( __DIR__.'/../../JsonFileTest.meta.routes.json' ) )->load( $registry );
-			$route	= ( new Route( '/users/:id', 'GET' ) )
+			new JsonFileSource( __DIR__.'/../../JsonFileTest.meta.routes.json' )->load( $registry );
+			$route	= new Route( '/users/:id', 'GET' )
 				->setDefaults( ['id' => 42] )
 				->setConstraints( ['id' => '\\d+'] );
 			$registry->add( $route );
-			self::assertGreaterThan( 0, ( new JsonFileSource( $tempFile ) )->save( $registry ) );
+			self::assertGreaterThan( 0, new JsonFileSource( $tempFile )->save( $registry ) );
 
 			$data	= json_decode( (string) file_get_contents( $tempFile ), TRUE );
 			self::assertIsArray( $data );
@@ -83,7 +159,7 @@ class JsonFileTest extends TestCase
 			}
 
 			$reloaded	= new Registry();
-			self::assertEquals( 4, ( new JsonFileSource( $tempFile ) )->load( $reloaded ) );
+			self::assertEquals( 4, new JsonFileSource( $tempFile )->load( $reloaded ) );
 			self::assertEquals( $registry->index(), $reloaded->index() );
 			$reloadedRoute	= array_values( array_filter(
 				$reloaded->index(),

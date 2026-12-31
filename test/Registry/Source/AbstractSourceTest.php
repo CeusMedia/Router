@@ -10,10 +10,9 @@ use CeusMedia\Router\Registry\Source\JsonFile as JsonFileSource;
 use CeusMedia\Router\Registry\Source\JsonFolder as JsonFolderSource;
 use CeusMedia\Router\Registry\Source\SourceInterface;
 use RuntimeException;
+use PHPUnit\Framework\Attributes\CoversClass;
 
-/**
- *	@coversDefaultClass	\CeusMedia\Router\Registry\Source\AbstractSource
- */
+#[CoversClass(\CeusMedia\Router\Registry\Source\AbstractSource::class)]
 class AbstractSourceTest extends TestCase
 {
 	protected function setUp(): void

@@ -30,6 +30,7 @@ declare(strict_types=1);
 namespace CeusMedia\Router\Registry\Source;
 
 use CeusMedia\Router\Registry;
+use CeusMedia\Router\Route;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -52,39 +53,44 @@ class Memcache extends AbstractSource implements SourceInterface
 	protected \Memcache $server;
 
 	/**
+	 *	Loads routes from cache.
+	 *	Only route objects are unserialized, other cached data (e.g. a whole registry of older versions) is ignored.
 	 *	@param		Registry		$registry
-	 *	@return		int
+	 *	@return		int				Number of loaded routes, -1 if cache has no (valid) routes
 	 */
+	#[\Override]
 	public function load( Registry $registry ): int
 	{
-		$counter	= 0;
 		$serial		= $this->server->get( $this->cacheKey );
-		if( is_string( $serial ) && strlen( $serial ) > 2 ){
-			$object	= unserialize( $serial );
-			if( $object instanceof Registry ){
-				foreach( $object->index() as $route ){
-					$registry->add( $route );
-					$counter++;
-				}
-			}
-		}
-		return $counter;
+		if( !is_string( $serial ) || '' === $serial )
+			return -1;
+		$routes		= @unserialize( $serial, ['allowed_classes' => [Route::class]] );
+		if( !is_array( $routes ) || !array_all( $routes, static fn( mixed $route ): bool => $route instanceof Route ) )
+			return -1;
+		/** @var array<Route> $routes */													//  checked by array_all
+		foreach( $routes as $route )
+			$registry->add( $route );
+		return count( $routes );
 	}
 
 	/**
+	 *	Saves routes of registry to cache.
 	 *	@param		Registry		$registry
-	 *	@return		int
+	 *	@return		int				Number of saved routes
 	 */
+	#[\Override]
 	public function save( Registry $registry ): int
 	{
-		$this->server->set( $this->cacheKey, serialize( $registry ) );
-		return 1;
+		$routes	= array_values( $registry->index() );
+		$this->server->set( $this->cacheKey, serialize( $routes ) );
+		return count( $routes );
 	}
 
 	/**
 	 *	@param		string			$resource
 	 *	@return		AbstractSource
 	 */
+	#[\Override]
 	public function setResource( string $resource ): AbstractSource
 	{
 		/** @var array<int,string> $matches */

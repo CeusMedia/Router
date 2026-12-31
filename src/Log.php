@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- *	...
+ *	Simple static file logger for debugging the router.
  *
  *	Copyright (c) 2016-2026 Christian Würker (ceusmedia.de)
  *
@@ -35,7 +35,9 @@ use DomainException;
 use RuntimeException;
 
 /**
- *	...
+ *	Simple static file logger for debugging the router.
+ *	Disabled by default (level NONE). To enable, set Log::$level (bitmask of LEVEL_*) and Log::$file.
+ *	Timestamps use the default timezone of PHP (date.timezone).
  *
  *	@category		Library
  *	@package		CeusMedia_Router
@@ -46,14 +48,14 @@ use RuntimeException;
  */
 class Log
 {
-	const LEVEL_NONE	= 0;
-	const LEVEL_ERROR	= 1;
-	const LEVEL_WARN	= 2;
-	const LEVEL_INFO	= 4;
-	const LEVEL_DEBUG	= 16;
-	const LEVEL_ALL		= self::LEVEL_ERROR | self::LEVEL_WARN | self::LEVEL_INFO | self::LEVEL_DEBUG;
+	const int LEVEL_NONE	= 0;
+	const int LEVEL_ERROR	= 1;
+	const int LEVEL_WARN	= 2;
+	const int LEVEL_INFO	= 4;
+	const int LEVEL_DEBUG	= 16;
+	const int LEVEL_ALL		= self::LEVEL_ERROR | self::LEVEL_WARN | self::LEVEL_INFO | self::LEVEL_DEBUG;
 
-	const LEVELS	= [
+	const array LEVELS	= [
 		self::LEVEL_NONE,
 		self::LEVEL_ERROR,
 		self::LEVEL_WARN,
@@ -62,14 +64,14 @@ class Log
 		self::LEVEL_ALL,
 	];
 
-	const LEVEL_KEY_NONE	= 'none';
-	const LEVEL_KEY_ERROR	= 'error';
-	const LEVEL_KEY_WARN	= 'warn';
-	const LEVEL_KEY_INFO	= 'info';
-	const LEVEL_KEY_DEBUG	= 'debug';
-	const LEVEL_KEY_ALL		= 'all';
+	const string LEVEL_KEY_NONE	= 'none';
+	const string LEVEL_KEY_ERROR	= 'error';
+	const string LEVEL_KEY_WARN	= 'warn';
+	const string LEVEL_KEY_INFO	= 'info';
+	const string LEVEL_KEY_DEBUG	= 'debug';
+	const string LEVEL_KEY_ALL		= 'all';
 
-	const LEVEL_KEYS	= [
+	const array LEVEL_KEYS	= [
 		self::LEVEL_KEY_NONE,
 		self::LEVEL_KEY_ERROR,
 		self::LEVEL_KEY_WARN,
@@ -78,7 +80,7 @@ class Log
 		self::LEVEL_KEY_ALL,
 	];
 
-	const LEVEL_KEYS_BY_LEVEL	= [
+	const array LEVEL_KEYS_BY_LEVEL	= [
 		self::LEVEL_NONE	=> self::LEVEL_KEY_NONE,
 		self::LEVEL_ERROR	=> self::LEVEL_KEY_ERROR,
 		self::LEVEL_WARN	=> self::LEVEL_KEY_WARN,
@@ -87,7 +89,7 @@ class Log
 		self::LEVEL_ALL		=> self::LEVEL_KEY_ALL,
 	];
 
-	const LEVELS_BY_KEY	= [
+	const array LEVELS_BY_KEY	= [
 		self::LEVEL_KEY_NONE	=> self::LEVEL_NONE,
 		self::LEVEL_KEY_ERROR	=> self::LEVEL_ERROR,
 		self::LEVEL_KEY_WARN	=> self::LEVEL_WARN,
@@ -96,8 +98,10 @@ class Log
 		self::LEVEL_KEY_ALL		=> self::LEVEL_ALL,
 	];
 
+	/** @var	int				$level		Bitmask of enabled log levels, see LEVEL_* */
 	public static int $level	= 0;
 
+	/** @var	string|NULL		$file		Path of log file, needed if any level is enabled */
 	public static ?string $file	= NULL;
 
 	/**
@@ -163,7 +167,7 @@ class Log
 			return FALSE;
 		if( is_null( self::$file ) || strlen( trim( self::$file ) ) === 0 )
 			throw new RuntimeException( 'No log file set' );
-		$date	= new DateTime( 'now', new DateTimeZone( 'Europe/Berlin' ) );
+		$date	= new DateTime( 'now', new DateTimeZone( date_default_timezone_get() ) );
 		$entry	= vsprintf( '%s %s %s', array(
 			$date->format( DATE_ATOM ),
 			strtoupper( self::LEVEL_KEYS_BY_LEVEL[$level] ),

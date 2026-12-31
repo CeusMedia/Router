@@ -13,10 +13,10 @@ composer-update-dev:
 
 dev-doc: composer-install-dev
 	@test -f doc/API/search.html && rm -Rf doc/API || true
-	@php vendor/ceus-media/doc-creator/doc.php --config-file=doc.xml
+	@php vendor/ceus-media/doc-creator/doc.php --config-file=util/doc.xml
 
 dev-test: composer-install-dev
-	@vendor/bin/phpunit
+	@php vendor/bin/phpunit --configuration util/phpunit.xml
 
 dev-test-syntax:
 	@find src -type f -print0 | xargs -0 -n1 xargs php -l
@@ -25,7 +25,7 @@ dev-phpstan:
 #	@vendor/bin/phpstan analyse --configuration phpstan.neon --no-progress --xdebug --error-format=prettyJson > phpstan.json || true
 #	@vendor/bin/phpstan analyse --configuration phpstan.neon --no-progress --xdebug --error-format=github > phpstan.gh.log || true
 #	@vendor/bin/phpstan analyse --configuration phpstan.neon --no-progress --xdebug --error-format=gitlab > phpstan.gl.log || true
-	@vendor/bin/phpstan analyse --configuration phpstan.neon --xdebug || true
+	@vendor/bin/phpstan analyse --configuration util/phpstan.neon --xdebug || true
 
 dev-phpstan-save-baseline:
-	@vendor/bin/phpstan analyse --configuration phpstan.neon --generate-baseline phpstan-baseline.neon || true
+	@vendor/bin/phpstan analyse --configuration util/phpstan.neon --generate-baseline util/phpstan-baseline.neon || true

@@ -1,112 +1,95 @@
 <?php
 declare(strict_types=1);
 
-$autoloadFile = dirname( __DIR__, 2 ).'/vendor/autoload.php';
-if( !is_file( $autoloadFile ) )
-	die( 'Please use composer to install required packages.'.PHP_EOL );
-require_once $autoloadFile;
+/**
+ *	CLI demo: routes are loaded from a cascade of sources.
+ *	Usage: php demo/cli/demo.php [--refresh] [--memcache]
+ *	  --refresh    load routes from folder and fill caches again, e.g. after changing routes files
+ *	  --memcache   use Memcache (localhost:11211) as top cache, needs ext-memcache
+ */
 
-/*  --  IMPORT  ------------------------------------------------------------  */
-use CeusMedia\Common\Alg\Obj\MethodFactory as ObjectMethodFactory;
+if( !file_exists( __DIR__.'/../../vendor/autoload.php' ) )
+	die( 'Please use composer to install required packages.'.PHP_EOL );
+require_once __DIR__.'/../../vendor/autoload.php';
+require_once __DIR__.'/../Controller/Test.php';
+require_once __DIR__.'/../dispatch.php';
+
 use CeusMedia\Common\Alg\Time\Clock;
 use CeusMedia\Common\UI\DevOutput;
 use CeusMedia\Router\Registry;
-use CeusMedia\Router\Registry\Source\SourceInterface as RegistrySourceInterface;
-use CeusMedia\Router\Registry\Source\Memcache as RegistryMemcacheSource;
-use CeusMedia\Router\Registry\Source\JsonFile as RegistryJsonFileSource;
-use CeusMedia\Router\Registry\Source\JsonFolder as RegistryJsonFolderSource;
+use CeusMedia\Router\Registry\Source\JsonFile;
+use CeusMedia\Router\Registry\Source\JsonFolder;
+use CeusMedia\Router\Registry\Source\Memcache;
+use CeusMedia\Router\Registry\Source\SourceInterface;
+use CeusMedia\Router\ResolverException;
+use CeusMedia\Router\Route;
 use CeusMedia\Router\Router;
 
-require_once '../Controller/Test.php';
-
-/*  --  INIT  --------------------------------------------------------------  */
 new DevOutput;
 error_reporting( E_ALL );
 
 /*  --  CONFIG  ------------------------------------------------------------  */
-$filePathCollectedRoutes	= 'all_collected_routes.json';
-$folderPathSplitRoutes		= '../routes/';
-$forceFreshLoad				= TRUE;
+$cliArguments	= $argv ?? [];
+$refresh		= in_array( '--refresh', $cliArguments, TRUE );
+$useMemcache	= in_array( '--memcache', $cliArguments, TRUE );
 
-/*  --  RUN  ---------------------------------------------------------------  */
-/** @noinspection PhpConditionAlreadyCheckedInspection */
-/** @phpstan-ignore-next-line  */
-$forceFreshLoad ??= FALSE;
-/** @phpstan-ignore-next-line  */
-if( $forceFreshLoad ){
-	@unlink( $filePathCollectedRoutes );
-	$memcache = new Memcache();
-	$memcache->connect( 'localhost', 11211 );
-	$memcache->delete( 'CeusMediaRouterCliDemo1' );
-}
+$filePathCollectedRoutes	= __DIR__.'/all_collected_routes.json';
+$folderPathSplitRoutes		= __DIR__.'/../routes/';
+$memcacheResource			= 'localhost:11211:CeusMediaRouterCliDemo1';
 
-$sourceMemcache	= new RegistryMemcacheSource( 'localhost:11211:CeusMediaRouterCliDemo1' );
-$sourceMemcache->setOption( RegistrySourceInterface::OPTION_AUTOSAVE, TRUE );
-/** @phpstan-ignore-next-line  */
-$sourceMemcache->setOption( RegistrySourceInterface::OPTION_AUTOLOAD, !$forceFreshLoad );
-
-$sourceJsonFile		= RegistryJsonFileSource::create()
-	->setResource( $filePathCollectedRoutes )
-	->setOption( RegistrySourceInterface::OPTION_AUTOSAVE, TRUE )
-	/** @phpstan-ignore-next-line  */
-	->setOption( RegistrySourceInterface::OPTION_AUTOLOAD, !$forceFreshLoad );
-
-$sourceJsonFolder	= RegistryJsonFolderSource::create()
-	->setResource( $folderPathSplitRoutes );
-
-$registry	= new Registry();
-$registry->addSource( $sourceMemcache );
-$registry->addSource( $sourceJsonFile );
-$registry->addSource( $sourceJsonFolder );
-
+/*  --  SETUP  -------------------------------------------------------------  */
 $clock		= new Clock();
 
-$router		= new Router();
-$router->setRegistry( $registry );
+//  caches are filled after loading from later source; on refresh, they are not loaded, but filled again
+$cacheOptions	= [
+	SourceInterface::OPTION_AUTOLOAD	=> !$refresh,
+	SourceInterface::OPTION_AUTOSAVE	=> TRUE,
+];
 
-remark( 'Routes:' );
+$registry	= new Registry();
+if( $useMemcache ){
+	if( !class_exists( \Memcache::class ) )
+		die( 'Option --memcache needs PHP extension memcache.'.PHP_EOL );
+	$registry->addSource( new Memcache( $memcacheResource, $cacheOptions ) );
+}
+$registry->addSource( new JsonFile( $filePathCollectedRoutes, $cacheOptions ) );
+$registry->addSource( new JsonFolder( $folderPathSplitRoutes ) );
+
+$router		= Router::create()->setRegistry( $registry );					//  method is CLI by default on CLI
+
+/*  --  RUN  ---------------------------------------------------------------  */
+remark( 'Routes for CLI:' );
 foreach( $router->getRoutes() as $route ){
-	if( 'CLI' === $route->getMethod() )
-	//	print_m( $route->toArray() );
-		print_m( array(
-			'Pattern'		=> $route->getPattern(),
-			'Method'		=> $route->getMethod(),
-			'Controller'	=> $route->getController(),
-			'Action'		=> $route->getAction(),
-		) );
+	if( !$route->isMethod( 'CLI' ) )
+		continue;
+	print_m( [
+		'Pattern'		=> $route->getPattern(),
+		'Method'		=> $route->getMethod(),
+		'Controller'	=> $route->getController(),
+		'Action'		=> $route->getAction(),
+		'Mode'			=> Route::getModeKey( $route->getMode() ),
+		'Priority'		=> Route::getPriorityKey( $route->getPriority() ),
+	] );
 }
 
 $paths	= [
 	'test a1 b2',
 	'test a1',
 	'test',
-//	'/test',
-//	'/test/1',
-//	'/test/1/2',
 ];
 
 foreach( $paths as $path ){
 	remark( 'Checking path: "'.$path.'"' );
 	try{
-		/** @var \CeusMedia\Router\Route $route */
 		$route	= $router->resolve( $path );
+		$arguments	= $route->getArguments();
 		remark( ' - Status: found' );
-		$arguments	= array_map( static fn( ?string $argument ): string => $argument ?? '', $route->getArguments() );
-		remark( ' - Call: '.$route->getController().'::'.$route->getAction().'('.join( ', ', $arguments ).')' );
-		remark( ' - Arguments: '.json_encode( $route->getArguments() ) );
-
-		/** @var string $response */
-		$response	= ObjectMethodFactory::staticCallClassMethod(
-			$route->getController(),
-			$route->getAction(),
-			[],
-			$route->getArguments()
-		);
-		remark( $response );
+		remark( ' - Arguments: '.json_encode( $arguments ) );
+		remark( ' - Response: '.dispatch( $route, $arguments ) );
 	}
-	catch( \Exception $e ){
+	catch( ResolverException $e ){
 		remark( ' - Status: '.$e->getMessage() );
 	}
 	remark();
 }
-remark( 'Time: '.$clock->stop( 3, 1 ).'ms'.PHP_EOL );
+remark( 'Time: '.$clock->stop( Clock::BASE_MILLI, 1 ).'ms'.PHP_EOL );
